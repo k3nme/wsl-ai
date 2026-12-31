@@ -1,0 +1,8 @@
+tutor.db*
+/*.json
+uploads/
+scratch/
+made/
+training/
+notes/imported/
+__pycache__/

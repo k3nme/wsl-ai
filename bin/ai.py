@@ -1077,7 +1077,8 @@ def cmd_leaks(con, a):
 # ---------- the only commands that go online ----------
 PULL = r"""
 drop=/run/systemd/system/ollama.service.d/zz-online.conf
-close() { rm -f "$drop"; systemctl daemon-reload; systemctl restart ollama; echo "OFFLINE again"; }
+close() { rm -f "$drop"; systemctl daemon-reload; systemctl restart ollama
+  for _ in $(seq 60); do ollama list >/dev/null 2>&1 && break; sleep 0.5; done; echo "OFFLINE again"; }
 trap close EXIT
 trap 'exit 130' INT TERM HUP
 mkdir -p "${drop%/*}"

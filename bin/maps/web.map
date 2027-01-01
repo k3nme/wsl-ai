@@ -1,0 +1,118 @@
+# The web platform
+about: HTTP, HTML, CSS, JavaScript and what the browser does with them
+kit: javascript
+
+## HTTP
+http | Requests, methods and status codes | systems:tcp
+? Which status says: not changed, use your copy?
+= 304
+! The browser had asked with If-None-Match or If-Modified-Since.
+idempotent-methods | Safe and repeatable methods | *http
+? Which is meant to be repeatable without harm: PUT or POST?
+= PUT
+! Twice the same PUT leaves the same result.
+caching-web | Cache-Control and ETag | *http
+? Cache-Control: no-cache. May the browser store the answer? yes or no
+= yes
+! It must ask before using it. no-store forbids storing.
+auth | Cookies, sessions and tokens | *http
+? Which cookie attribute keeps JavaScript from reading it?
+= HttpOnly
+! Then a script that got in cannot steal the session.
+cors | Same origin and CORS | *auth
+? https://a.com and https://a.com:8443: the same origin? yes or no
+= no
+! Scheme, host and port all have to match.
+realtime | WebSocket, SSE and polling | *http
+? Only the server sends updates. Which is simpler: Server-Sent Events or WebSocket?
+= Server-Sent Events || sse || server sent events
+! It is plain HTTP and reconnects by itself.
+
+## HTML and CSS
+parsing | How HTML becomes a tree | http
+? Does a plain <script src> in the head stop the parser while it loads? yes or no
+= yes
+! defer lets it run after parsing, in order.
+semantics | Semantic HTML | *parsing
+? A <div onclick> instead of <button>: can it be reached with the Tab key by default? yes or no
+= no
+! A button brings focus, Enter, Space and its role with it.
+a11y | Accessibility | *semantics
+? The first rule of ARIA: use a native element if there is one? yes or no
+= yes
+! A wrong role is worse than none.
+forms | Forms and validation | *semantics
+? Validation in the browser is done. Is validation on the server still needed? yes or no
+= yes
+! Anyone can send a request without your page.
+cascade | Cascade, specificity, layers | parsing
+? Which wins: #nav a or .menu .item a.link? Type the first or the second.
+= the first || first || #nav a
+! One id beats any number of classes.
+box | Box model and layout modes | *cascade
+? width 200px, padding 20px, border 5px, box-sizing content-box. How wide is the box in px?
+= 250
+! 200 + 2 * 20 + 2 * 5. With border-box it would be 200.
+flex-grid | Flexbox and Grid | *box
+? Rows and columns at the same time: flexbox or grid?
+= grid
+! Flexbox lays out along one line.
+
+## JavaScript
+js-values | Values, coercion and equality | java:references
+? What does this print?
+  console.log([] + {}, 0 == "", null == undefined, NaN === NaN);
+= [object Object] true true false
+! Use === and Number.isNaN.
+closures | Scope and closures | *js-values
+? What does this print?
+  const f = []; for (var i = 0; i < 3; i++) f.push(() => i); console.log(f[0]());
+= 3
+! var has one i for the whole loop; let makes one for each turn.
+this | this and prototypes | *closures
+? Does an arrow function have its own this? yes or no
+= no
+! It uses the one around it, so it suits callbacks and not methods.
+event-loop | The event loop | *closures
+? What does this print?
+  setTimeout(() => console.log("t")); Promise.resolve().then(() => console.log("p")); console.log("s");
+= s p t
+! First the running code, then all microtasks, then the next task.
+promises | Promises and async/await | *event-loop
+? Two awaits in a row take 1 s each and do not depend on each other. How long with Promise.all, in s?
+= 1
+! They run at the same time. One failure rejects the whole.
+modules-js | Modules and bundling | closures
+? Which kind of import lets a bundler drop unused code: ES modules or CommonJS?
+= ES modules || es || esm
+! Its imports can be read without running the program.
+typescript | TypeScript: types that vanish | *js-values java:generics
+? Do TypeScript types exist while the program runs? yes or no
+= no
+! So check data from outside yourself.
+workers | Workers and long tasks | *event-loop
+? A task keeps the main thread busy for 500 ms. Can the user click anything meanwhile? yes or no
+= no
+! Split it up, or move it to a worker.
+
+## The browser
+rendering | From DOM to pixels | *parsing box
+? Which can the browser animate without a new layout: left or transform?
+= transform
+! It is only put together again, often on the graphics chip.
+performance | Loading fast and staying steady | *rendering caching-web
+? Images without width and height make the page jump. Which measure gets worse: LCP or CLS?
+= CLS
+! Cumulative layout shift.
+security-web | XSS, CSRF and CSP | *auth *cors
+? A comment with <script> runs for other readers. XSS or CSRF?
+= XSS
+! Escape what you put out, and let a CSP limit the damage.
+components | Components, state and effects | *promises rendering
+? In React you change an object in state directly and set the same object. Does it render again? yes or no
+= no
+! It compares references. Make a new object.
+offline | Service workers and storage | *promises caching-web
+? Which keeps megabytes of structured data in the browser: localStorage or IndexedDB?
+= IndexedDB
+! localStorage holds about 5 MB of text and blocks while it works.

@@ -1,0 +1,185 @@
+# C
+about: The language close to the machine, up to modern C and its tools
+kit: c
+
+## Core language
+c-machine | What the compiler makes of your file | machine:memory
+? Which step turns "undefined reference to foo" into an error: compiler or linker?
+= linker
+! The compiler trusts the declaration; the linker cannot find the code.
+c-types | Integer types and sizes | *c-machine machine:twos
+? What is sizeof(char)?
+= 1
+! By definition. int is at least 16 bits; use int32_t when the size matters.
+c-conversions | Conversions between signed and unsigned | *c-types
+? What does this print?
+  unsigned int u = 1; int i = -2;
+  printf("%d\n", i < u);
+= 0
+! i becomes unsigned and is huge.
+c-control | Expressions, loops and switch | c-types
+? What does this print?
+  int x = 2;
+  switch (x) { case 2: printf("a"); case 3: printf("b"); break; default: printf("c"); }
+= ab
+! Without break it runs on into the next case.
+c-functions | Functions and the stack | *c-control
+? What does a local variable without a starting value hold: 0 or anything?
+= anything
+! Reading it is undefined behaviour. Globals and statics do start at 0.
+ub | Undefined behaviour | *c-conversions *c-functions
+? A signed int overflows. May the compiler assume that this never happens? yes or no
+= yes
+! So it may remove your check for it. Unsigned numbers do wrap around.
+
+## Pointers and memory
+pointers | Pointers and addresses | *c-functions
+? What does this print?
+  int x = 5; int *p = &x; *p = 7;
+  printf("%d\n", x);
+= 7
+! *p is x itself.
+pointer-arith | Pointer arithmetic and arrays | *pointers
+? What does this print?
+  int a[] = {10, 20, 30}; int *p = a;
+  printf("%d %d\n", *(p + 2), 1[a]);
+= 30 20
+! p + 2 moves by two ints. a[1] means *(a + 1), so 1[a] is the same.
+decay | Arrays are not pointers | *pointer-arith
+? On a 64-bit machine, what does sizeof give for the parameter `int a[100]` inside a function?
+= 8
+! The parameter is a pointer; the size is lost at the call.
+c-strings | Strings and the ending zero | *decay
+? How many bytes does the string "abc" need?
+= 4
+! The zero at the end counts too.
+double-pointers | Pointers to pointers | *pointers
+? A function has to change which node the caller's `head` points to. What type does the parameter have, for Node?
+= Node** || node ** || node**head || node **head
+! You pass the address of the pointer.
+heap-c | malloc, free and who owns it | *pointers *c-strings
+? You call free(p) and then free(p) again. Is that harmless? yes or no
+= no
+! It breaks the allocator. Set p = NULL; free(NULL) is allowed.
+realloc | Growing with realloc | *heap-c
+? p = realloc(p, n) fails and returns NULL. What happened to the old block: lost to you or freed?
+= lost || lost to you
+! It is still there, but you have overwritten the only pointer to it.
+void-fp | void*, function pointers and qsort | *double-pointers
+? qsort's compare function returns a - b for ints. For which kind of values does that go wrong: small or very large?
+= very large || large
+! The difference overflows. Use (a > b) - (a < b).
+
+## Your own types
+structs | Structs and copying | pointers
+? Does assigning one struct to another copy an array inside it? yes or no
+= yes
+! The whole block is copied; pointers inside are copied as addresses only.
+padding | Alignment and padding | *structs machine:memory
+? What does this print on x86-64?
+  struct s { char a; int b; char c; };
+  printf("%zu\n", sizeof(struct s));
+= 12
+! 1 + 3 empty + 4 + 1 + 3 empty. Largest first would give 8.
+unions | Unions, enums and tagged values | *structs
+? A union holds an int (4 bytes) and a double (8 bytes). How large is it?
+= 8
+! They share the same place, so note beside it which one is stored.
+bitfields | Flags and bit fields | *structs machine:bitops
+? What does this print?
+  unsigned f = 0; f |= 1u << 3; f |= 1u; f &= ~1u;
+  printf("%u\n", f);
+= 8
+! Set bit 3, set bit 0, clear bit 0.
+c-lists | Building lists, tables and trees | *structs *heap-c dsa:linked
+? When you free a linked list, what do you save before free(node)?
+= node->next || next || the next pointer || the next node
+! After free you must not read the node any more.
+
+## Larger programs
+preprocessor | The preprocessor | c-control
+? What does this print?
+  #define SQ(x) x * x
+  printf("%d\n", SQ(1 + 2));
+= 5
+! 1 + 2 * 1 + 2. Put brackets round every argument and the whole.
+headers | Headers, declarations and definitions | *preprocessor
+? `int counter = 0;` is in a header used by two .c files. What does the linker say: duplicate or missing symbol?
+= duplicate || multiple definition || duplicate symbol
+! Put `extern int counter;` in the header and the definition in one file.
+linkage | static, extern and visibility | *headers
+? A function is marked static in a.c. Can b.c call it by name? yes or no
+= no
+! Outside a function, static means private to this file.
+make | make and build systems | *headers
+? Which files does make build again: those older or newer than what they are made from?
+= older
+! It compares times, so a header that is not listed is a stale build.
+libraries | Static and shared libraries | *linkage
+? A security fix in a library should reach all programs without rebuilding. Static or shared?
+= shared
+! The loader finds it when the program starts.
+
+## The library and errors
+stdio | Input, output and buffers | *c-strings systems:files-os
+? printf("x") and then the program crashes; nothing appears. Where was the x?
+= in the buffer || buffer || the buffer
+! stdout is only written out at a line end or when full. stderr is not buffered.
+errors-c | errno and handling errors | *stdio
+? Should you look at errno when the call succeeded? yes or no
+= no
+! It keeps an old value. Look at the return value first.
+cleanup | One way out: goto cleanup | *errors-c *heap-c
+? Three things are acquired and the third fails. How many have to be released?
+= 2 || two
+! In reverse order; labels at the end keep it in one place.
+safe-strings | Copying text without overflow | *c-strings stdio
+? snprintf(buf, 4, "%s", "hello") - what is in buf?
+= hel
+! Three letters and the zero. It returns 5, so you can tell that it was cut.
+
+## Modern C and its tools
+c99 | C99 to C17: what you should use | *structs c-types
+? What does this print?
+  struct p { int x, y; } q = { .y = 3 };
+  printf("%d\n", q.x);
+= 0
+! What a designated initialiser leaves out becomes zero.
+c23 | C23: nullptr, constexpr, attributes | *c99
+? In C23, what does `int f()` mean: no arguments or unknown arguments?
+= no arguments || no || none
+! As in C++. Before, it meant that nothing was known about them.
+sanitizers | Sanitizers and warnings | *ub *heap-c
+? Which flag finds a use after free while the program runs: -fsanitize=address or -Wall?
+= -fsanitize=address || fsanitize=address || address
+! -Wall looks at the text only.
+gdb-c | Finding faults with gdb and valgrind | *sanitizers
+? The program stops with a segmentation fault. Which gdb command shows how it got there?
+= bt || backtrace || where
+! Build with -g so that it shows lines.
+hardening | Overflows, canaries and ASLR | *safe-strings machine:calls
+? What does a stack canary protect: the return address or the heap?
+= return address || the return address
+! An overflow has to run over the canary first, and the function checks it before returning.
+
+## Speed and systems
+restrict | const, restrict and what the optimiser may assume | *ub pointer-arith
+? restrict promises that two pointers do not ... (one word)
+= overlap || alias
+! Then values may stay in registers.
+cache-c | Writing for the cache | *padding machine:cache
+? Which is faster over a large int a[N][N]: inner loop over the column or over the row index?
+= column || the column || column index
+! Neighbours in a row lie side by side in memory.
+c-threads | Threads and atomics in C | *c-lists java:happens-before
+? Two threads write a plain int at the same time. Just a wrong value, or undefined behaviour?
+= undefined behaviour || undefined behavior || undefined || ub
+! Use _Atomic or a mutex.
+c-processes | fork, exec and pipes | *errors-c systems:processes
+? How often does fork() return when it succeeds?
+= twice || 2 || two times
+! 0 in the child, the child's number in the parent.
+c-allocator | Capstone: write an allocator | *c-lists *padding
+? An allocator gives out blocks aligned to 16. How many bytes does it use for a request of 20?
+= 32
+! The next multiple of 16, plus its own header in practice.

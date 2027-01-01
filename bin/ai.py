@@ -2,17 +2,18 @@
 """ai: a local study, reference and coding partner that learns from you.
 
 Python standard library only. It talks to Ollama and Kiwix on this machine. The only
-commands that go online are `ai news`, `ai web`, `ai pull` and `ai library find|add`. Each
-says ONLINE and what it sends. The model itself never has a connection.
+commands that go online are `ai news`, `ai web`, `ai pull`, `ai library find|add` and, to fetch
+Anki's library once, `ai anki`. Each says so and what it sends. The model itself never has a connection.
 
-What "learns" means here (the model's weights never change):
+What "learns" means here (the model's own weights change only with `ai train`):
   1. cards        what you got wrong comes back, on a schedule      (tutor.db)
   2. corrections  when the model is wrong, your fix is retrieved    (tutor.db)
   3. memory.md    facts about how you learn, each approved by you   (plain text)
-All three are read by both the tutor and the coding agent.
+  4. the map      what you know in each subject, from every answer  (atlas.py, maps/)
+The first three are read by both the tutor and the coding agent.
 """
 import argparse, array, datetime as dt, hashlib, heapq, html, json, math, os, re
-import base64, shutil, sqlite3, subprocess, sys, tempfile, textwrap, time
+import base64, shutil, sqlite3, subprocess, sys, tempfile, textwrap, threading, time
 import urllib.error, urllib.parse, urllib.request, zipfile
 import xml.etree.ElementTree as ET
 from pathlib import Path
@@ -62,7 +63,7 @@ def db():
     HOME.mkdir(parents=True, exist_ok=True)
     con = sqlite3.connect(HOME / "tutor.db", timeout=30)
     con.execute("PRAGMA journal_mode=WAL")            # the app and the terminal can both be open
-    con.executescript(SCHEMA)
+    con.executescript(SCHEMA + atlas.TABLE)
     return con
 
 
@@ -71,6 +72,8 @@ def log(con, kind, topic, **data):
                 (dt.datetime.now().isoformat(timespec="seconds"), kind, topic,
                  json.dumps(data, ensure_ascii=False)))
     con.commit()
+    if kind in ("quiz", "exercise"):
+        atlas.heard(con, kind, topic, data)               # every graded answer also says something about the map
 
 
 # ---------- Ollama ----------
@@ -513,14 +516,18 @@ def do_card(con, cid, head):
         con.execute("DELETE FROM cards WHERE id=?", (cid,))
         con.commit()
         return None
-    grade = int(o) if o in ("0", "1", "2", "3") else grade
+    by = "you" if o in ("0", "1", "2", "3") else "model"
+    grade = int(o) if by == "you" else grade
     reps, lapses = reps + 1, lapses + (grade == 0)
     days = max(1.0, float(next_interval(days, grade, reps, lapses)))
+    if t.split(" + ")[0].lower() in atlas.atlas().titles:
+        days = 36500                                      # the map brings this topic back, with a new question: one pile, not two
     con.execute("UPDATE cards SET days=?,reps=?,lapses=?,due=? WHERE id=?",
                 (days, reps, lapses, (dt.date.today() + dt.timedelta(round(days))).isoformat(), cid))
     log(con, "quiz", t, concept=concept, question=question, answer=answer, grade=grade,
-        gap=g["missing"], hints=used, first=reps == 1)
-    print(f"  back in {round(days)} day(s)")
+        gap=g["missing"], hints=used, first=reps == 1, by=by)
+    if days < 36500:
+        print(f"  back in {round(days)} day(s)")
     return grade
 
 
@@ -537,6 +544,8 @@ def cmd_quiz(con, a):
     due = [r[0] for r in con.execute(
         "SELECT id FROM cards WHERE reps>0 AND due<=? ORDER BY due, lapses DESC LIMIT ?",
         (today.isoformat(), a.n))]
+    if not a.topic and not due and study.aim(con)[1]:
+        return print("Nothing is due here. Topics on your map and Anki cards come back in:  ai study")
     print(f"{len(due)} to review, {a.n - len(due)} new on: {topic}")
     due += [r[0] for r in con.execute("SELECT id FROM cards WHERE reps=0 AND topic=? LIMIT ?",
                                       (topic, a.n - len(due)))]
@@ -607,8 +616,12 @@ REVIEW = {"type": "object", "required": ["issues"], "properties": {"issues": {
 
 
 def cmd_review(con, a):
+    review(con, a.ref)
+
+
+def review(con, ref=()):
     """Review a git diff, and turn what you missed into cards."""
-    p = subprocess.run(["git", "diff", "--no-ext-diff", *(a.ref or ["HEAD"])], capture_output=True, text=True)
+    p = subprocess.run(["git", "diff", "--no-ext-diff", *(ref or ["HEAD"])], capture_output=True, text=True)
     if p.returncode or not p.stdout.strip():
         die(p.stderr.strip() or "no changes to review")
     diff = p.stdout
@@ -625,7 +638,7 @@ def cmd_review(con, a):
         print("nothing found (a small model misses things; this is not proof)")
     for i in got:
         print(f"\n{i['where']}\n  {i['problem']}\n  why: {i['principle']}")
-        if not sys.stdin.isatty():
+        if not sys.stdin.isatty() and not os.environ.get("AI_RICH"):
             continue
         if input("  real problem worth remembering? y/N: ").strip().lower() == "y":
             con.execute("INSERT INTO cards(topic,concept,question,ideal,hints,due) VALUES"
@@ -747,7 +760,11 @@ def cmd_today(con, a):
                     (dt.date.today().isoformat(),)).fetchone()[0]
     p = len(json.loads(PENDING.read_text())) if PENDING.exists() else 0
     lab = min(state().get("lab", 0) + 1, len(LABS))
-    for c in learn.courses()[:1]:
+    for text, cmd, small in flow.attention():
+        print(f"project  {text}  ({small})  -> ai {cmd[1:]}")
+    for text, cmd, small in study.attention(con):
+        print(f"study    {text}  ({small})  -> ai {cmd[1:]}")
+    for c in [c for c in learn.courses() if not c.get("map")][:1]:
         s_, x = learn.where(c)
         print(f"course   {c['name']} {learn.fraction(c):.0%}: {x['title'] if x else s_['title'] if s_ else 'finished'}  -> ai learn")
     if online.followed():
@@ -952,12 +969,16 @@ exec "$@"
 """
 
 
-def sandbox(project, bridge, extra=()):
-    """Own empty network, no home folder, no Windows drives; only this project is writable."""
+BOX = Path.home() / ".cache/ai/sandbox"                        # what sandboxed programs download and build stays here
+STORES = (".m2/repository", ".gradle", ".npm", ".cargo/registry", ".cargo/git", "go", ".cache")
+
+
+def sandbox(project, bridge, extra=(), net=False):
+    """Own empty network, no home folder, no Windows drives; only this project and its own download store are writable."""
     h = str(Path.home())
     path = ":".join(p for p in os.environ.get("PATH", "").split(":") if p and not p.startswith("/mnt/"))
     args = ["bwrap", "--ro-bind", "/", "/", "--dev", "/dev", "--proc", "/proc", "--tmpfs", "/tmp",
-            "--tmpfs", "/run", "--tmpfs", "/mnt", "--tmpfs", h, "--unshare-net", "--unshare-pid",
+            "--tmpfs", "/run", "--tmpfs", "/mnt", "--tmpfs", h, *([] if net else ["--unshare-net"]), "--unshare-pid",
             "--unshare-ipc", "--die-with-parent", "--clearenv",
             # Without these two, a sandbox started by root can simply undo itself.
             "--unshare-user", "--cap-drop", "ALL"]
@@ -966,17 +987,62 @@ def sandbox(project, bridge, extra=()):
                  "COLORTERM": os.environ.get("COLORTERM", ""), "EDITOR": os.environ.get("EDITOR", "vi"),
                  "USER": os.environ.get("USER", "me")}.items():
         args += ["--setenv", k, v]
-    for d in (".m2/repository", ".gitconfig", ".config/git", ".rustup", ".cargo/bin", ".local/share/mise", ".config/mise"):
+    for d in STORES:
+        (BOX / d).mkdir(parents=True, exist_ok=True)
+        args += ["--bind", str(BOX / d), f"{h}/{d}"]
+    if Path(h, ".m2/repository").exists():                      # Maven may read what you already have, never change it
+        args += ["--ro-bind", f"{h}/.m2/repository", "/tmp/your-m2", "--setenv", "MAVEN_ARGS", "-Dmaven.repo.local.tail=/tmp/your-m2"]
+    names = Path("/etc/resolv.conf").resolve()                 # on WSL it points into /mnt, which is hidden above
+    if net and names.exists() and not names.is_relative_to("/etc"):
+        args += ["--ro-bind", str(names), str(names)]
+    for d in (".gitconfig", ".config/git", ".rustup", ".cargo/bin", ".local/share/mise", ".config/mise"):
         args += ["--ro-bind-try", f"{h}/{d}", f"{h}/{d}"]       # tools and caches, read-only
     args += ["--bind", f"{h}/.pi", f"{h}/.pi", "--ro-bind-try", str(MEMORY), f"{h}/.pi/agent/AGENTS.md",
              "--bind", str(project), str(project)]
-    for f in ("hooks", "config"):                               # these run outside the sandbox later
-        args += ["--ro-bind-try", f"{project}/.git/{f}", f"{project}/.git/{f}"]
-    return args + [*extra, "--bind", str(bridge), "/tmp/bridge", "--chdir", str(project), "bash", "-c", BRIDGE, "ai"]
+    # Git runs commands named in its config and hooks, and it runs them outside, for you. So every
+    # repository here is read-only inside, and disarm() deals with any that the program makes itself.
+    for g in git_folders(project):
+        args += ["--ro-bind", str(g), str(g)]
+    args += [*extra, "--chdir", str(project)]
+    return args if net else [*args, "--bind", str(bridge), "/tmp/bridge", "bash", "-c", BRIDGE, "ai"]
 
 
-def in_sandbox(project, command, extra=(), **kw):
+def git_folders(project):
+    """Everything in a project that Git would obey: .git at any depth, and bare repositories under any name."""
+    found = []
+    for top, dirs, files in os.walk(project):                  # all of it: node_modules is a hiding place too
+        names = {n.lower() for n in (*dirs, *files)}           # Windows folders ignore case
+        here = [Path(top, n) for n in (*dirs, *files) if n.lower() == ".git"]
+        if not here and "head" in names and ("commondir" in names or {"objects", "refs"} <= names):
+            here = [Path(top)] if top != str(project) else [Path(top, n) for n in files if n.lower() == "head"]
+            dirs.clear()
+        found += here
+        dirs[:] = [d for d in dirs if d.lower() != ".git"]
+    return found
+
+
+def same(path):
+    s = path.lstat()
+    return s.st_dev, s.st_ino
+
+
+def disarm(project, before):
+    """Move away any repository made inside the sandbox, so your own Git never obeys its settings.
+    Compared by identity, not by path: a folder can be renamed and another put in its place."""
+    for g in [g for g in git_folders(project) if same(g) not in before]:
+        to = HOME / "scratch/from-sandbox" / f"{project.name}-{os.urandom(3).hex()}"
+        to.parent.mkdir(parents=True, exist_ok=True)
+        shutil.move(g, to)
+        if (to / "config").exists() and not to.is_symlink():
+            (to / "config").rename(to / "config.disabled")
+        print(f"  A Git repository was made inside the sandbox, in {g.parent.relative_to(project)}. For safety I moved it to {to}")
+
+
+def in_sandbox(project, command, extra=(), on_line=None, net=False, **kw):
+    """Run a command locked into one folder. With on_line, its output arrives line by line.
+    net opens the internet, for downloads you agreed to; your files stay hidden either way."""
     (Path.home() / ".pi/agent").mkdir(parents=True, exist_ok=True)
+    before = {same(g) for g in git_folders(project)}
     with tempfile.TemporaryDirectory(prefix="ai-bridge-") as d:
         port = urllib.parse.urlsplit(URL).port or 11434
         relay = subprocess.Popen(["socat", f"UNIX-LISTEN:{d}/ollama.sock,fork,mode=600", f"TCP:127.0.0.1:{port}"],
@@ -987,10 +1053,31 @@ def in_sandbox(project, command, extra=(), **kw):
                     break
                 time.sleep(0.05)
             # An almost empty environment for bwrap itself too: it is visible inside as /proc/1/environ.
-            return subprocess.run(sandbox(project, d, extra) + command, env={"PATH": os.environ["PATH"]}, **kw)
+            line, env = sandbox(project, d, extra, net) + command, {"PATH": os.environ["PATH"]}
+            if not on_line:
+                return subprocess.run(line, env=env, **kw)
+            limit = kw.pop("timeout", None)
+            with subprocess.Popen(line, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                  text=True, errors="replace", **kw) as p:
+                late = []
+                clock = threading.Timer(limit, lambda: (late.append(1), p.kill())) if limit else None
+                if clock:
+                    clock.start()
+                try:
+                    for x in p.stdout:
+                        on_line(x)
+                    p.wait()
+                finally:
+                    p.kill()
+                    if clock:
+                        clock.cancel()
+                if late:
+                    raise subprocess.TimeoutExpired(command[0], limit)
+                return subprocess.CompletedProcess(command, p.returncode)
         finally:
             relay.terminate()
             relay.wait()
+            disarm(project, before)
 
 
 def cmd_code(con, a):
@@ -1001,10 +1088,9 @@ def cmd_code(con, a):
         die("this folder contains your home folder")
     pi = shutil.which("pi") or "/opt/pi/node_modules/.bin/pi"
     if not (project / ".git").exists():
-        print("No git here, so you cannot undo what the agent does. Consider: git init")
-    if (project / ".git").is_dir():
-        (project / ".git/hooks").mkdir(exist_ok=True)           # so it can be locked read-only
-    print("sandboxed: no network, no other folders. See what changed with: git diff, then ai review")
+        if input("No Git here, so you could not undo what the agent does. Start it now? Y/n: ").strip().lower() != "n":
+            subprocess.run(["git", "init", "-q"], check=True)
+    print("sandboxed: no network, no other folders, Git is read-only (you commit). See what changed with: git diff, then ai review")
     sys.exit(in_sandbox(project, [pi, *a.args]).returncode)
 
 
@@ -1056,6 +1142,9 @@ def cmd_leaks(con, a):
                                capture_output=True, text=True).stdout
         everyone = {"0.0.0.0/0", "::/0"}
         line(everyone <= set(got.split()) and not everyone & set(allow.split()), f"{u}: service has a kernel rule denying all but this machine")
+    if pile.PHONE.exists():
+        allow = subprocess.run(["systemctl", "show", "ai-anki", "-p", "IPAddressAllow", "--value"], capture_output=True, text=True).stdout.split()
+        line(bool(allow) and all(x.startswith(("127.", "::1", "10.", "172.16.", "192.168.")) for x in allow), "ai-anki: your phone's cards can only go to addresses in your home")
     r = subprocess.run(["sudo", "systemd-run", "--quiet", "--wait", "--collect", *JAIL, *curl]).returncode
     line(r != 0, "that rule really blocks: a test program under it could not get out")
     with tempfile.TemporaryDirectory(dir=HOME) as d:
@@ -1165,7 +1254,57 @@ def cmd_library(con, a):
 def main():
     p = argparse.ArgumentParser(prog="ai", description="Local study, reference and coding partner.")
     s = p.add_subparsers(dest="cmd", metavar="command")
-    c = s.add_parser("learn", help="a guided course in anything: ai learn postgresql; alone, it continues")
+    c = s.add_parser("do", help='any goal, start to finish: ai do "build a photo renamer"; alone, it goes on')
+    c.add_argument("goal", nargs="*")
+    c.add_argument("--list", action="store_true", help="every project and its next step")
+    c.add_argument("--plan", action="store_true", help="change the plan first")
+    c.add_argument("--close", action="store_true", help="drop it, and note why")
+    c.add_argument("--again", action="store_true", help="look at a decision again")
+    c.add_argument("--night", action="store_true", help=argparse.SUPPRESS)
+    c = s.add_parser("doctor", help="test every part and say how to fix what is broken")
+    c = s.add_parser("agent", help="have a task done here, step by step: reads, changes files, runs commands")
+    c.add_argument("task", nargs="*")
+    c.add_argument("--as", dest="role", help="which agent, see --list")
+    c.add_argument("--look", action="store_true", help="change nothing, end with a plan")
+    c.add_argument("--auto", action="store_true", help="change this folder without asking each time")
+    c.add_argument("--list", action="store_true")
+    c.add_argument("-t", "--think", action="store_true")
+    c = s.add_parser("train", help="fine-tune the model itself on answers you approved; kept only if it wins")
+    c.add_argument("--data", action="store_true", help="only write the examples to a file")
+    c.add_argument("--model", help="which size to train")
+    c.add_argument("--force", action="store_true", help="also with very few examples")
+    c.add_argument("--auto", choices=["on", "off"], help="let the nightly job do it")
+    c.add_argument("--night", action="store_true", help=argparse.SUPPRESS)
+    c.add_argument("--undo", action="store_true", help="go back to the original model")
+    c = s.add_parser("undo", help="put back what an agent changed")
+    c.add_argument("run", nargs="?")
+    c.add_argument("--list", action="store_true")
+    c = s.add_parser("skill", help="list skills; new NAME, add FOLDER-or-ZIP, learn (from the last agent run)")
+    c.add_argument("what", nargs="?", choices=["list", "new", "add", "learn"], default="list")
+    c.add_argument("rest", nargs="*")
+    c = s.add_parser("nightly", help="what the nightly job runs: patterns, questions, tuning, projects, backup")
+    c = s.add_parser("backup", help="save everything it knows about you outside this Linux, every night")
+    c.add_argument("folder", nargs="?")
+    c.add_argument("--nightly", action="store_true", help=argparse.SUPPRESS)
+    c = s.add_parser("restore", help="bring a backup back; what is there now is kept aside")
+    c.add_argument("file", nargs="?")
+    c = s.add_parser("note", help="catch a thought; it becomes searchable")
+    c.add_argument("text", nargs="*")
+    c = s.add_parser("study", help="today's session: what is fading, your cards, then the most useful new topic")
+    c.add_argument("minutes", type=int, nargs="?", help="how long, remembered for next time")
+    c.add_argument("--cards", type=int, default=20, help="at most this many Anki cards")
+    c.add_argument("--topic", help="this one topic now: ai study --topic java:streams")
+    c = s.add_parser("map", help="what you know and what is missing: ai map, ai map java, ai map java streams")
+    c.add_argument("subject", nargs="*")
+    c.add_argument("--know", action="store_true", help="you know this topic already")
+    c.add_argument("--forget", action="store_true", help="you don't, whatever it thinks")
+    c.add_argument("--file", action="store_true", help="where the map's text file is")
+    c = s.add_parser("goal", help="what to work towards: ai goal interview --by 2027-04-01, ai goal java c, ai goal off")
+    c.add_argument("words", nargs="*")
+    c.add_argument("--by", help="a date; it then says how many minutes a day that takes")
+    c = s.add_parser("anki", help="your cards: review | status | import FILE | link DECK SUBJECT | phone on|off | export")
+    c.add_argument("what", nargs="*")
+    c = s.add_parser("learn", help="any subject, from what you know to what is missing: ai learn postgresql; alone, it continues")
     c.add_argument("subject", nargs="*")
     c.add_argument("--deeper", action="store_true", help="add a more advanced stage")
     c = s.add_parser("progress", help="how far you are, what you kept, what to improve")
@@ -1228,7 +1367,8 @@ def main():
     for name, h in (("done", "tick the current topic"), ("approve", "keep or drop what it noticed about you"),
                     ("stats", "what is weak"), ("leaks", "prove that nothing leaves"),
                     ("today", "what to do now"), ("reflect", "look for patterns now (runs nightly)"),
-                    ("prepare", "write the next questions now (runs nightly)")):
+                    ("prepare", "write the next questions now (runs nightly)"),
+                    ("notice", "let the map learn from your chats and your phone (runs nightly)")):
         s.add_parser(name, help=h)
     a, extra = p.parse_known_args()
     if extra and a.cmd != "code":
@@ -1240,11 +1380,11 @@ def main():
             try:
                 import tui
             except ImportError:
-                print("(the full screen needs one package: sudo pacman -S python-textual)\n")
+                print("(the full screen needs two packages: sudo pacman -S python-textual python-pyte)\n")
             else:
                 return tui.main()
         name = f"cmd_{a.cmd or 'today'}"
-        next(getattr(m, name) for m in (sys.modules["ai"], learn, online, brain, vimdrill) if hasattr(m, name))(con, a)
+        next(getattr(m, name) for m in (sys.modules["ai"], learn, study, pile, online, brain, vimdrill, flow, care, agent, train) if hasattr(m, name))(con, a)
     except KeyboardInterrupt:
         print()
     except BrokenPipeError:                           # output piped into head or less
@@ -1254,10 +1394,17 @@ def main():
 
 
 sys.modules["ai"] = sys.modules[__name__]              # learn.py and online.py use this same module
+import atlas  # noqa: E402
 import learn  # noqa: E402
+import study  # noqa: E402
+import pile  # noqa: E402
 import brain  # noqa: E402
 import online  # noqa: E402
 import vimdrill  # noqa: E402
+import flow  # noqa: E402
+import care  # noqa: E402
+import agent  # noqa: E402
+import train  # noqa: E402
 
 if __name__ == "__main__":
     main()

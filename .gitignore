@@ -4,5 +4,11 @@ uploads/
 scratch/
 made/
 training/
+overnight/
+undo/
+bin-of-agents/
+runs/
+anki/
+maps/.vectors.json
 notes/imported/
 __pycache__/

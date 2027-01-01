@@ -6,8 +6,8 @@ Three speeds of learning, all on this machine:
   nightly    `ai reflect` proposes rules about what you want; you approve them (memory.md)
   weekly-ish `ai tune` tries ONE change to the settings on questions you already judged, and
              keeps it only if it wins clearly. Undo with: ai tune --undo
-The model's weights stay as they are. `ai tune --export` writes your judged answers as
-training data, for the day there is enough of it and a GPU to use it.
+None of these touches the model's weights. `ai train` does, when there are enough judged answers
+and a graphics card that can do it.
 """
 import array
 import datetime as dt
@@ -232,7 +232,7 @@ def export(con):
     n, gb, model = readiness(con)
     print(f"Wrote {len(rows)} examples to {out} (every tenth is kept aside in test.jsonl).")
     print(f"Examples: {n}, and a first useful training run wants roughly 200 or more.\n"
-          f"GPU: {gb} GB. " + (f"Enough to train {model}." if model else "Not enough to train here; the tuning above needs no GPU."))
+          f"GPU: {gb} GB. " + (f"Enough to train {model}:  ai train" if model else "Not enough to train here; the tuning above needs no GPU."))
 
 
 # ---------- bringing in your history ----------

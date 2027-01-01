@@ -1,0 +1,126 @@
+# Databases and SQL
+about: Asking questions of data, and what the database does underneath
+kit: postgresql
+
+## Asking
+tables | Tables, keys and types |
+? What do you call a column that points to the primary key of another table?
+= foreign key || a foreign key
+! The database then refuses an order for a customer who does not exist.
+select | SELECT, WHERE and ORDER | *tables
+? What does this print?
+  SELECT count(*) FROM (VALUES (1),(NULL),(3)) t(x) WHERE x <> 1;
+= 1
+! NULL <> 1 is neither true nor false, so only 3 stays.
+nulls | NULL and three-valued logic | *select
+? What does this print? (count of rows)
+  SELECT count(*) FROM (VALUES (1),(2)) t(x) WHERE x NOT IN (3, NULL);
+= 0
+! x <> NULL is unknown, so nothing passes. Use NOT EXISTS.
+joins | Inner and outer joins | *select
+? What does this print?
+  SELECT count(*) FROM (VALUES (1),(2),(3)) a(x) LEFT JOIN (VALUES (2),(2)) b(y) ON a.x = b.y;
+= 4
+! 1 and 3 stay with NULL; 2 meets both rows.
+grouping | GROUP BY and HAVING | *select
+? Which filters groups after counting: WHERE or HAVING?
+= HAVING
+! WHERE runs before the groups exist.
+subqueries | Subqueries, EXISTS and CTEs | *joins grouping
+? "Customers without any order": which fits best, NOT EXISTS or an inner join?
+= NOT EXISTS
+! It stops at the first match and is not upset by NULL.
+windows | Window functions | *grouping
+? What does this print?
+  SELECT sum(x) OVER (ORDER BY x) FROM (VALUES (1),(2),(3)) t(x) ORDER BY 1 DESC LIMIT 1;
+= 6
+! A running total: 1, 3, 6. The rows stay, unlike with GROUP BY.
+recursive | Recursive queries | *subqueries
+? What does this print?
+  WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i * 2 FROM n WHERE i < 10) SELECT max(i) FROM n;
+= 16
+! 8 is still below 10, so 16 is made; then it stops.
+
+## Designing
+normal-forms | Normal forms | *tables
+? The customer's city is stored on every order. The customer moves, and one order is missed. What is this called: an update anomaly or a deadlock?
+= update anomaly || an update anomaly || anomaly
+! Store each fact once.
+constraints | Constraints as a safety net | *tables nulls
+? How many rows with NULL does a UNIQUE column allow in PostgreSQL by default: one or many?
+= many
+! Two unknowns are not equal. NULLS NOT DISTINCT changes it.
+modelling | One to many, many to many, history | *normal-forms constraints joins
+? Students and courses, many to many: how many tables do you need?
+= 3 || three
+! One in between holds the pairs, and facts about them such as the mark.
+
+## Transactions
+acid | Transactions and ACID | tables
+? The power fails right after COMMIT returned. Is the data kept? yes or no
+= yes
+! That is the D: the log was written to disk first.
+isolation | Isolation levels and their surprises | *acid
+? Under READ COMMITTED, can the same SELECT give different rows twice in one transaction? yes or no
+= yes
+! Every statement sees what is committed when it begins.
+mvcc | Versions of rows and VACUUM | *isolation
+? In PostgreSQL, does an UPDATE change the row in place or write a new version?
+= new version || write a new version || a new version || new
+! Readers go on seeing the old one; VACUUM removes it later.
+locks | Row locks and deadlocks | *isolation java:deadlock
+? Do plain reads wait for writers in PostgreSQL? yes or no
+= no
+! They read the older version. Writers of the same row do wait.
+lost-updates | Lost updates and write skew | *isolation *locks
+? Two sessions read 100, each adds 10 and writes 110. Which clause on the SELECT would have prevented it?
+= FOR UPDATE || select for update
+! Or let the database add: SET x = x + 10.
+
+## Speed
+btree | B-tree indexes | *select dsa:bst
+? An index has 300 keys per page. How many levels reach 20 million rows?
+= 3
+! 300^3 is 27 million.
+composite | Indexes on several columns | *btree
+? An index on (a, b). Does it help WHERE b = 5 alone much? yes or no
+= no
+! It is sorted by a first, like a phone book by surname.
+covering | Covering and partial indexes | *composite
+? A query reads only columns that are in the index. Which kind of scan can skip the table?
+= index-only scan || index only || index-only || index only scan
+! INCLUDE adds columns for exactly that.
+explain | Reading a query plan | *btree joins
+? A plan says rows=10 but actual rows=100000. What is out of date?
+= statistics || the statistics || stats
+! ANALYZE renews them. Bad guesses lead to bad joins.
+join-algorithms | Nested loop, hash and merge joins | *explain dsa:hash-map dsa:sorting
+? Joining two big unsorted tables on equality, enough memory: which join is usually best?
+= hash || hash join
+! It reads each table once.
+write-cost | What an index costs | *btree mvcc
+? A table has 5 indexes. An INSERT writes to how many structures, the table included?
+= 6
+! That is why unused indexes are worth removing.
+
+## Inside and beyond
+wal | The write-ahead log | *acid
+? Which must reach the disk first: the changed table page or the log record?
+= log || the log record || log record || the log
+! Then a crash can be repaired by reading the log again.
+lsm | LSM trees against B-trees | *btree *wal
+? Which suits a flood of writes better: a B-tree or an LSM tree?
+= LSM || lsm tree || an lsm tree
+! It writes in order and tidies up later; reads pay a little.
+partitioning | Partitioning big tables | *explain modelling
+? A table is split by month. Deleting an old month: DELETE rows, or drop the partition?
+= drop the partition || drop || drop partition
+! It takes moments, and leaves nothing for VACUUM.
+nosql | Documents, key-value and when | modelling design:sharding
+? You choose a document store. Which must you know first: the questions you will ask, or the normal form?
+= the questions || questions || the questions you will ask || the questions you will ask of it
+! There you store the answer to a question, not the facts.
+migrations | Changing a live schema | *constraints *locks
+? You rename a column that running code uses. In how many steps at least: add new, copy, switch, drop old?
+= 4 || four
+! Expand, then contract. Old and new code must both work in between.

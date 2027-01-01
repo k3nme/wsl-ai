@@ -1,0 +1,101 @@
+# Spring
+about: The container, proxies, data, web and operation of Spring Boot
+kit: java
+
+## The container
+ioc | Dependency injection and why | java:interfaces java:composition
+? Which kind of injection lets a field be final and the class be tested without Spring: field or constructor?
+= constructor
+! The object cannot exist without what it needs.
+scopes | Bean scopes | *ioc
+? A singleton bean has an injected prototype bean. How many instances of the prototype does the singleton use over its life?
+= 1 || one
+! It was injected once. Ask an ObjectProvider each time for a new one.
+lifecycle | Bean lifecycle and post-processors | *ioc java:classes
+? Which runs first: the constructor or @PostConstruct?
+= constructor || the constructor
+! @PostConstruct runs after the dependencies have been set.
+config | Configuration, profiles and properties | ioc
+? The same property is set in application.yml and as an environment variable. Which wins?
+= environment variable || the environment variable || environment || env
+! What is nearer to the running process wins; command line arguments beat both.
+autoconfig | How auto-configuration decides | *config lifecycle
+? You define your own DataSource bean. Boot's own backs off because of which annotation: @ConditionalOnMissingBean or @Primary?
+= @ConditionalOnMissingBean || conditionalonmissingbean
+! Start with --debug to see each decision and its reason.
+
+## Proxies
+proxies | How proxies add behaviour | *lifecycle java:interfaces
+? A method of a bean calls another method of the same bean that is @Transactional. Does a new transaction start? yes or no
+= no
+! The call goes to `this`, not through the proxy.
+aop | Aspects | *proxies
+? Which kind of advice can stop the method from running at all: @Before or @Around?
+= @Around || around
+! It has to call proceed() itself. @Before could only throw.
+transactions | Transactions, rollback and propagation | *proxies databases:acid
+? A @Transactional method throws a checked exception. Is the transaction rolled back by default? yes or no
+= no
+! Only unchecked exceptions and errors do. Use rollbackFor.
+propagation | REQUIRED, REQUIRES_NEW and readOnly | *transactions
+? An audit entry must stay even when the main work rolls back. Which propagation?
+= REQUIRES_NEW || requires new
+! It needs a second connection while the first one waits, so a small pool can lock itself up.
+
+## Data
+jpa | Entities and the persistence context | *transactions databases:joins
+? Inside a transaction you load an entity and change a field, without calling save. Is it written to the database? yes or no
+= yes
+! Dirty checking writes the change when the context is flushed.
+n-plus-one | The N+1 problem | *jpa
+? You load 50 orders and touch the lazy customer of each. How many queries run in the worst case?
+= 51
+! One for the list and one for each. A fetch join or an entity graph makes it one.
+lazy | Lazy loading and its exception | *jpa
+? You open a lazy collection after the transaction has ended. Which exception?
+= LazyInitializationException
+! Load what you need inside, or return a projection.
+optimistic | Optimistic and pessimistic locks | jpa databases:isolation
+? Which annotation marks the field that detects lost updates?
+= @Version || version
+! The update checks the old number, and fails if someone else was quicker.
+pools | Connection pools | transactions java:pool-sizing
+? 200 request threads, a pool of 10 connections, each query 20 ms. At most how many queries per second?
+= 500
+! 10 * 1000 / 20. More threads would only wait longer.
+
+## Web
+mvc | From request to controller | ioc web:http
+? Which single servlet receives every request in Spring MVC?
+= DispatcherServlet
+! It finds the handler, converts the arguments and writes the result.
+validation | Validation and error answers | *mvc java:exceptions
+? Which HTTP status fits a request with an invalid field: 400 or 500?
+= 400
+! 4xx: the caller must change something. 5xx: we must.
+security | The security filter chain | *mvc web:auth
+? Does Spring Security act before or after the DispatcherServlet?
+= before
+! It is a chain of servlet filters.
+reactive | WebFlux, or virtual threads | mvc java:virtual java:futures
+? With virtual threads switched on, do you still need WebFlux to handle many waiting requests? yes or no
+= no
+! It keeps its place for streams of data with back pressure.
+
+## Running it
+actuator | Health, metrics and readiness | config
+? The database is down for a minute. Should the liveness check fail, so that the app is restarted? yes or no
+= no
+! A restart does not repair the database. Readiness should fail, so that no traffic arrives.
+spring-testing | Slices, contexts and Testcontainers | java:testing autoconfig
+? Which starts faster for a controller test: @WebMvcTest or @SpringBootTest?
+= @WebMvcTest || webmvctest
+! It builds only the web part of the context.
+resilience | Timeouts, retries and circuit breakers | pools design:failure
+? Three services in a row each try 3 times. One failing call at the end is tried at most how many times?
+= 27
+! 3 * 3 * 3. Retry in one place only.
+native | Startup, AOT and native images | autoconfig java:jit
+? Does a native image use the JIT compiler at run time? yes or no
+= no
+! It starts in milliseconds, but gives up what the JIT would learn while running.

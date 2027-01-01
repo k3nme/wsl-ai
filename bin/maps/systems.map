@@ -1,0 +1,107 @@
+# Operating systems and networks
+about: What happens between your program and the machine, and between machines
+kit: linux
+
+## Processes
+processes | Processes and address spaces | machine:memory
+? After fork(), the child sets x = 5. Does x change in the parent? yes or no
+= no
+! Each has its own memory; pages are copied when one writes.
+syscalls | System calls and the kernel's side | *processes
+? Which tool shows every system call a program makes?
+= strace
+! A call into the kernel costs far more than a function call, so programs buffer.
+threads-os | Threads against processes | *processes
+? Two threads of one process: do they share the heap or the stack?
+= heap || the heap
+! Each thread has its own stack.
+scheduling | Scheduling and context switches | *threads-os
+? Load average 8 on a machine with 4 cores, all of it computing. How many are waiting on average?
+= 4
+! 4 run, 4 wait.
+signals | Signals and ending well | processes
+? Which signal cannot be caught: SIGTERM or SIGKILL?
+= SIGKILL || kill || 9
+! So send SIGTERM first: the program can tidy up.
+sync-os | Locks, semaphores, futexes | *threads-os java:races
+? A semaphore starts at 3. How many threads can be inside at once?
+= 3
+! A mutex is the case with 1, plus an owner.
+
+## Memory
+virtual-memory | Virtual memory and paging | *processes machine:binary
+? Pages of 4 KiB: how many bits of an address are the offset inside the page?
+= 12
+! 2^12 = 4096.
+page-faults | Page faults and swapping | *virtual-memory
+? malloc of 1 GB returns at once. When does the memory really get used?
+= when you touch it || when touched || when written || on first use || on first write || when used || when you write to it
+! Each first touch causes a page fault that brings in a page.
+tlb | The TLB and why locality pays | *virtual-memory machine:cache
+? What does the TLB keep: recent data, or recent address translations?
+= translations || address translations || recent address translations
+! A miss costs a walk through several levels of tables.
+mmap | Files in memory | *page-faults files-os
+? Two processes mmap the same file as shared. How many copies are in physical memory?
+= 1 || one
+! Both page tables point to the same pages.
+
+## Files
+files-os | File descriptors and the page cache | *syscalls
+? Which three numbers are the standard descriptors of a new process? Type them.
+= 0 1 2
+! Input, output, errors.
+inodes | Inodes, links and deleting | *files-os
+? A file has two hard links. You delete one name. Is the data gone? yes or no
+= no
+! It goes when no name and no open descriptor is left.
+durability | fsync and crash safety | *files-os databases:wal
+? write() returned without an error. Is the data surely on the disk? yes or no
+= no
+! It is in the page cache. fsync forces it out.
+io-models | Blocking, epoll and io_uring | *files-os scheduling
+? One thread watches 10,000 sockets. Which call tells it which ones are ready: epoll_wait or read?
+= epoll_wait || epoll
+! That is how nginx and Node handle many connections with few threads.
+containers | Containers: namespaces and cgroups | processes inodes
+? Which limits how much memory a container may use: namespaces or cgroups?
+= cgroups || cgroup
+! Namespaces limit what it sees, cgroups what it gets.
+
+## Networks
+packets | Layers and packets | machine:binary
+? An Ethernet packet carries at most 1500 bytes. 40 are TCP and IP headers. How many are left for data?
+= 1460
+! That is the usual maximum segment size.
+ip | Addresses, subnets and NAT | *packets
+? How many addresses are in a /24 network?
+= 256
+! 32 - 24 = 8 bits. Two of them are usually reserved.
+dns | DNS | *ip
+? You change a DNS record with a TTL of 3600. For how many minutes may others still see the old one?
+= 60
+! Lower the TTL before a move.
+tcp | TCP: order, acknowledgement, handshake | *packets
+? How many round trips pass before a client can send its first data byte over new TCP (without TLS)?
+= 1 || one
+! SYN, SYN-ACK; then the data goes with the ACK.
+congestion | Flow and congestion control | *tcp
+? A 100 ms round trip and a window of 1 MB: at most how many MB per second?
+= 10
+! One window per round trip, however fast the line is.
+udp-quic | UDP and QUIC | *tcp
+? HTTP/3 runs over QUIC, which runs over which protocol?
+= UDP
+! A lost packet then holds up only its own stream.
+tls | TLS and certificates | *tcp
+? Which keys encrypt the data after the handshake: the certificate's or fresh session keys?
+= session keys || fresh session keys || session || fresh
+! So a stolen certificate key does not open old recordings.
+sockets | Sockets in a program | *tcp files-os
+? recv() gives 100 bytes although 300 were sent in one call. Is that an error? yes or no
+= no
+! TCP is a stream without borders. Read until you have what you need.
+debugging-net | Finding out what is wrong | *dns *tcp *tls
+? "Connection refused": is the machine reachable? yes or no
+= yes
+! It answered, but nothing listens on that port. A timeout means nobody answered.

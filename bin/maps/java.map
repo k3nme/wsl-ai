@@ -1,0 +1,329 @@
+# Java
+about: The language and its runtime, from values to the memory model
+kit: java
+
+## Values and types
+primitives | Primitive types and overflow |
+? What does this print?
+  int x = Integer.MAX_VALUE;
+  System.out.println(x + 1);
+= -2147483648
+! Whole numbers wrap around without an error. Math.addExact throws instead.
+int-division | Integer division and remainder | *primitives
+? What does this print?
+  System.out.println(-7 / 2 + " " + -7 % 2);
+= -3 -1
+! Division cuts towards zero and the remainder keeps the sign of the left side. Math.floorMod gives 1.
+floating | Floating point and money | primitives
+? What does this print?
+  System.out.println(0.1 + 0.2 == 0.3);
+= false
+! 0.1 has no exact binary form. Use BigDecimal, or whole paise, for money.
+promotion | Numeric promotion and casts | *primitives int-division
+? What does this print?
+  byte b = (byte) 200;
+  System.out.println(b);
+= -56
+! The cast keeps the lowest 8 bits, and the top one means minus: 200 - 256.
+references | References and aliasing | -primitives
+? What does this print?
+  int[] a = {1, 2, 3};
+  int[] b = a;
+  b[0] = 9;
+  System.out.println(a[0]);
+= 9
+! Both names refer to one array. Assigning copies the reference, never the object.
+pass-by-value | Arguments are passed by value | *references
+? A method receives a list, then does `list = new ArrayList<>()` and adds one item. How many new items does the caller see?
+= 0 || none || zero
+! The method changed its own copy of the reference. Adding before the assignment would have been visible.
+strings | Strings, immutability and the pool | references
+? What does this print?
+  String a = "hi", b = new String("hi");
+  System.out.println((a == b) + " " + a.equals(b));
+= false true
+! == compares references; new always makes another object.
+boxing | Boxing and the Integer cache | *references primitives
+? What does this print?
+  Integer a = 127, b = 127, c = 1000, d = 1000;
+  System.out.println((a == b) + " " + (c == d));
+= true false
+! Boxing reuses objects from -128 to 127. Outside that, == compares two different objects.
+
+## Classes and objects
+classes | Classes, fields and constructors | *references
+? In which order do these run when an object is created: constructor body (c), field initialisers (f), superclass constructor (s)? Type three letters.
+= s f c || sfc
+! The superclass comes first, then the fields of this class from top to bottom, then the constructor body.
+static | Static members and class initialisation | classes
+? How many times does a static initialiser block run if you create 5 objects of the class?
+= 1 || once
+! Once per class loader, when the class is first used.
+equality | equals and hashCode | *classes strings
+? You override equals in a class used as a HashMap key. Which other method must you override?
+= hashCode || hashcode()
+! Equal objects must have equal hash codes, or the map looks in the wrong bucket.
+immutability | Immutable classes | *classes strings
+? A final field holds a List passed to the constructor. What must the constructor do so that the class is truly immutable: copy it, or mark it transient?
+= copy it || copy || defensive copy || list.copyof
+! final protects the reference, not the list behind it. List.copyOf takes the copy.
+records | Records | *immutability equality
+? What does this print?
+  record P(int x, int y) {}
+  System.out.println(new P(1, 2).equals(new P(1, 2)));
+= true
+! A record gets equals, hashCode and toString from its components.
+enums | Enums | static classes
+? Which map implementation is made for enum keys?
+= EnumMap
+! It is an array indexed by ordinal: small and fast.
+
+## Inheritance and interfaces
+inheritance | Inheritance and overriding | *classes
+? What does this print?
+  class A { String n() { return "A"; } }
+  class B extends A { String n() { return "B"; } }
+  A a = new B();
+  System.out.println(a.n());
+= B
+! The object decides which method runs, not the type of the variable.
+overloading | Overloading is chosen at compile time | *inheritance
+? What does this print?
+  class T { String f(Object o) { return "object"; } String f(String s) { return "string"; } }
+  Object o = "hi";
+  System.out.println(new T().f(o));
+= object
+! The compiler picks the overload from the declared type; only overriding looks at the object.
+interfaces | Interfaces and default methods | *inheritance
+? A class implements two interfaces that both have a default method m(). What must the class do?
+= override it || override m || override || override m() || implement m || implement it
+! The compiler refuses to choose. Inside it you can call First.super.m().
+composition | Composition over inheritance | *interfaces inheritance
+? HashSet.addAll calls add for each item. A subclass that counts in both methods adds 3 items with addAll. What count does it report?
+= 6
+! Each item is counted twice, because the subclass depends on how its parent works inside. Wrapping a set avoids it.
+sealed | Sealed types and pattern matching | interfaces records
+? A switch over a sealed interface covers every permitted type. Does it still need a default branch? yes or no
+= no
+! The compiler checks that all are covered, and complains when a new type is added.
+nested | Nested, inner, local and anonymous classes | *classes static
+? Which kind of nested class keeps a hidden reference to its outer object: static or non-static?
+= non-static || nonstatic || inner || non static
+! That reference can keep a big outer object alive: a classic memory leak.
+
+## Generics
+generics | Generic classes and methods | *classes inheritance
+? Is List<Integer> a subtype of List<Number>? yes or no
+= no
+! If it were, you could add a Double to a list of Integers.
+wildcards | Wildcards: extends and super | *generics
+? A method only takes items out of a list of T. Which wildcard makes it accept the most lists: extends or super?
+= extends || ? extends t
+! Producer extends, consumer super.
+erasure | Type erasure | *generics
+? What does this print?
+  System.out.println(new ArrayList<String>().getClass() == new ArrayList<Integer>().getClass());
+= true
+! The type argument exists only while compiling.
+bounded | Bounded types and recursive bounds | wildcards
+? To sort a List<T> by its natural order, T must extend which interface?
+= Comparable || comparable<t> || comparable<? super t>
+! Written as T extends Comparable<? super T>, so that a subclass can use its parent's compareTo.
+
+## Collections
+lists | ArrayList and LinkedList | *generics references
+? Inserting at the front of an ArrayList of n items moves how many items?
+= n || all || all of them
+! It copies them all one place along. ArrayDeque does it without moving any.
+maps | How HashMap works | *equality lists
+? A HashMap has the default capacity 16 and load factor 0.75. Adding which entry (its number) makes it resize?
+= 13 || 13th || the 13th
+! The threshold is 16 * 0.75 = 12, and the table doubles when the size goes past it.
+treebins | Collisions, tree bins and bad hash codes | *maps
+? In a big HashMap, one bucket turns from a list into a tree when it holds how many entries?
+= 8 || eight
+! It needs a table of at least 64 too. A bad hashCode then costs log n instead of n.
+sorted | TreeMap, Comparator and ordering | *maps bounded
+? What does this print?
+  var m = new TreeMap<Integer, String>(Map.of(1, "a", 5, "b", 9, "c"));
+  System.out.println(m.floorKey(8));
+= 5
+! floorKey gives the greatest key that is not above the one you ask for.
+iteration | Iterators and concurrent modification | lists maps
+? Removing from an ArrayList inside a for-each loop over it usually throws which exception?
+= ConcurrentModificationException
+! Use Iterator.remove or removeIf. One thread is enough to cause it.
+queues | Deque, PriorityQueue | lists sorted
+? What does this print?
+  var q = new PriorityQueue<Integer>(List.of(5, 1, 4));
+  q.poll();
+  System.out.println(q.peek());
+= 4
+! The smallest leaves first; 4 is what remains smallest. Iterating over it is not sorted.
+choosing | Choosing a collection | *lists *maps *sorted *queues
+? You need the 10 most recently used items, dropping the oldest. Which map class can do it with one overridden method?
+= LinkedHashMap
+! With access order on, override removeEldestEntry.
+
+## Functions and streams
+lambdas | Lambdas and functional interfaces | *interfaces nested
+? A lambda may use a local variable only if it is final or ... (two words)
+= effectively final
+! The lambda copies the value, so it must not change afterwards.
+method-refs | Method references and composition | *lambdas
+? What does this print?
+  Function<Integer, Integer> add = x -> x + 1, dbl = x -> x * 2;
+  System.out.println(add.andThen(dbl).apply(3) + " " + add.compose(dbl).apply(3));
+= 8 7
+! andThen runs add first; compose runs dbl first.
+streams | Streams: lazy pipelines | *lambdas lists
+? What does this print?
+  Stream.of(1, 2, 3).filter(x -> { System.out.print(x); return x > 1; });
+= nothing || no output || it prints nothing
+! Nothing runs until a terminal operation asks for a result.
+collectors | Collectors: grouping and joining | *streams *maps
+? What does this print?
+  System.out.println(Stream.of("a", "bb", "cc").collect(Collectors.groupingBy(String::length, Collectors.counting())).get(2));
+= 2
+! groupingBy builds the map; the second collector says what to do inside each group.
+flatmap | flatMap, reduce and their traps | *streams collectors
+? What does this print?
+  System.out.println(Stream.of(List.of(1, 2), List.of(3)).flatMap(List::stream).reduce(10, Integer::sum));
+= 16
+! 10 + 1 + 2 + 3. In a parallel stream a start value that is not neutral would be added several times.
+optional | Optional | lambdas
+? What does this print?
+  String r = Optional.of("x").orElse(make());
+  System.out.println(r);
+  // make() prints "made " and returns "y"
+= made x
+! orElse always works out its argument. orElseGet only does so when it is needed.
+
+## Errors, input and time
+exceptions | Checked and unchecked exceptions | inheritance
+? Does the compiler force you to handle a RuntimeException? yes or no
+= no
+! Checked exceptions are for what a caller can reasonably recover from.
+resources | try-with-resources and finally | *exceptions
+? Two resources are opened in one try-with-resources: first A, then B. Which is closed first?
+= B
+! In reverse order, so that nothing is closed while something still uses it.
+finally | How finally changes the result | *exceptions
+? What does this method return?
+  int f() { try { return 1; } finally { return 2; } }
+= 2
+! A return in finally hides the first value, and would hide an exception too. Never do it.
+java-time | java.time: instants, dates and zones | immutability
+? A meeting is at 9:00 in Berlin every Monday, also after the clocks change. Which class holds that moment best: Instant or ZonedDateTime?
+= ZonedDateTime
+! An Instant is a fixed point; the rule 'nine o'clock there' needs the zone.
+nio | Files, paths and character sets | resources streams
+? Files.lines returns a stream. What must you do with it when you are done?
+= close it || close || close the stream
+! It holds an open file. Put it in a try-with-resources.
+
+## Threads and the memory model
+threads | Threads, start and join | lambdas exceptions
+? You call run() instead of start() on a Thread. In which thread does the code run: the new one or the calling one?
+= calling || the calling one || calling one || calling thread || current
+! run() is an ordinary method call. Only start() makes a new thread.
+races | Race conditions and synchronized | *threads
+? count++ on a shared field consists of how many separate steps (read, add, write)?
+= 3 || three
+! Another thread can come between any two of them.
+visibility | volatile and visibility | *races
+? A field is volatile. Is count++ on it safe with two threads? yes or no
+= no
+! volatile makes each read and write visible, but does not make the three steps one.
+happens-before | The Java Memory Model: happens-before | *visibility *races
+? Thread A sets data = 42 and then volatile ready = true. Thread B sees ready == true. What does B read from data?
+= 42
+! Everything before a volatile write is visible after the read that sees it.
+deadlock | Deadlock and lock order | *races
+? Two threads take the same two locks. What must both do so that they can never deadlock?
+= take them in the same order || same order || lock in the same order || the same order
+! A deadlock needs a circle of waiting; one fixed order makes a circle impossible.
+wait-notify | wait, notify and conditions | *races
+? wait() should always be called inside which kind of statement: if or while?
+= while || while loop
+! A thread can wake without the condition being true, or another one can be quicker.
+atomics | Atomics and compare-and-set | *visibility
+? What does this print?
+  var a = new java.util.concurrent.atomic.AtomicInteger(5);
+  System.out.println(a.compareAndSet(4, 9) + " " + a.get());
+= false 5
+! It writes only if the value is still the expected one. Loops around it replace locks.
+concurrent-collections | ConcurrentHashMap and friends | *maps *races
+? Two threads run `if (!m.containsKey(k)) m.put(k, v)` on a ConcurrentHashMap. Which single method makes it safe?
+= putIfAbsent || computeIfAbsent
+! Each call is safe alone, but not two together.
+
+## Executors and async
+executors | Executors and thread pools | *threads concurrent-collections
+? newFixedThreadPool(4) gets 100 long tasks. How many wait in its queue at first?
+= 96
+! The queue has no limit, which is how such a pool can fill the memory.
+pool-sizing | Sizing pools and handling overload | *executors
+? 8 cores; each task computes for 10 ms and waits 90 ms. About how many threads keep the cores busy?
+= 80
+! cores * (1 + wait / compute) = 8 * (1 + 9).
+futures | CompletableFuture | *executors method-refs
+? You have a CompletableFuture<User> and a method that returns CompletableFuture<Order>. Which method chains them without nesting: thenApply or thenCompose?
+= thenCompose
+! It is the flatMap of futures.
+virtual | Virtual threads | *executors
+? Are virtual threads meant to make computing faster, or waiting cheaper?
+= waiting cheaper || waiting || cheaper waiting
+! A waiting virtual thread gives its carrier back. For pure computing you still need cores.
+structured | Structured concurrency and scoped values | *virtual futures
+? In structured concurrency, can a child task outlive the block that started it? yes or no
+= no
+! That is the point: when the block ends, everything inside it has finished or was cancelled.
+
+## Inside the JVM
+memory-areas | Stack, heap and metaspace | references classes
+? Endless recursion throws which error?
+= StackOverflowError || stackoverflow
+! Each call needs a frame on the thread's stack. Objects live on the heap.
+class-loading | Class loading | *static memory-areas
+? The same class file is loaded by two different class loaders. Are the two classes equal? yes or no
+= no
+! A class is its name plus its loader. That explains 'X cannot be cast to X'.
+jit | Bytecode, JIT and warm-up | memory-areas
+? Why is a loop of 10 calls a bad way to measure speed in Java? Because the code is still being ... (interpreted or garbage collected)?
+= interpreted
+! The JIT compiles only what runs often. JMH takes care of warming up.
+gc | Garbage collection and generations | *memory-areas
+? Generational collectors rest on one observation: most objects die ... (young or old)?
+= young
+! So collecting only the young part finds most of the garbage for little work.
+leaks | Memory leaks and heap dumps | *gc nested
+? Objects are leaked in Java when they are unused but still ... (one word)
+= reachable || referenced
+! Usual suspects: static collections, listeners, thread locals, caches without a limit.
+gc-tuning | Choosing and reading a collector | *gc leaks
+? You need pauses under a millisecond on a 100 GB heap. Which collector: Parallel or ZGC?
+= ZGC
+! It does nearly everything while your threads run, and pays with some throughput.
+profiling | Profiling with JFR and async-profiler | jit gc
+? In a flame graph, what does the width of a frame show: time order or share of samples?
+= share of samples || samples || share
+! Left to right is only alphabetical.
+
+## Building and testing
+testing | JUnit and useful tests | exceptions lambdas
+? Does JUnit 5 create one object for all test methods, or a new one for each by default?
+= new one for each || each || a new one for each || new || new one
+! So tests cannot influence each other through fields.
+mocking | Test doubles and when not to use them | *testing interfaces
+? A double that returns fixed answers is a stub. One that also checks how it was called is a ... (one word)
+= mock || spy
+! Checking calls ties a test to the implementation; prefer checking results.
+builds | Maven, Gradle and dependency conflicts | testing
+? Maven finds two versions of a library: one 2 levels deep, one 3 levels deep. Which wins: the nearer or the newer?
+= nearer || the nearer || the nearer one
+! Gradle takes the newer one by default. A NoSuchMethodError often starts here.
+modules | Packages, modules and what is visible | builds
+? In a module, a public class in a package that is not exported: can other modules use it? yes or no
+= no
+! With modules, public is no longer enough.

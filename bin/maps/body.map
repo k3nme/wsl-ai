@@ -1,0 +1,107 @@
+# Chemistry and the body
+about: From atoms to cells, energy and how the body keeps its balance
+kit: science
+
+## Atoms and bonds
+atoms-c | Atoms and the periodic table |
+? Carbon has atomic number 6. How many protons has every carbon atom?
+= 6
+! The number of protons makes the element; neutrons may differ.
+bonds | Covalent and ionic bonds | *atoms-c
+? Salt, NaCl: are electrons shared or handed over?
+= handed over || transferred
+! Sodium gives one to chlorine, and the ions attract each other.
+water | Water and hydrogen bonds | *bonds
+? Why does ice float: because it is denser or less dense than water?
+= less dense
+! Hydrogen bonds hold the molecules further apart.
+ph | Acids, bases and pH | *water maths:logs
+? pH 5 is how many times as acidic as pH 7?
+= 100
+! Each step is a factor of ten.
+reactions | Reactions, energy and catalysts | *bonds
+? Does a catalyst change how much energy a reaction gives off? yes or no
+= no
+! It only lowers the hill on the way.
+
+## Molecules of life
+carbs | Carbohydrates | *bonds
+? Starch and cellulose are both made of which sugar?
+= glucose
+! They differ in how it is linked, so we can digest only one.
+lipids | Fats and membranes | *water bonds
+? Does the inner side of a cell membrane's double layer like water? yes or no
+= no
+! The tails face each other and keep water out.
+proteins | Proteins and enzymes | *reactions
+? Proteins are chains of what? (two words)
+= amino acids
+! About twenty kinds; the order decides the shape, the shape the task.
+nucleic | DNA and RNA | *bonds
+? In DNA, which base pairs with A? One letter.
+= T
+! And C with G.
+gene-expression | From gene to protein | *nucleic *proteins
+? How many bases stand for one amino acid?
+= 3
+! 4^3 = 64 words, more than enough for twenty.
+
+## Cells and energy
+cells | The cell and its parts | *lipids *proteins
+? Which part of the cell makes most of its ATP?
+= mitochondria || mitochondrion || the mitochondria
+! They were once bacteria of their own.
+transport | Through the membrane | *cells
+? A cell lies in very salty water. Does water move in or out?
+= out
+! Osmosis: towards the side with more dissolved.
+glycolysis | Glycolysis | *cells *carbs
+? Does glycolysis need oxygen? yes or no
+= no
+! It splits glucose and gives a net 2 ATP.
+respiration | The citric acid cycle and the chain | *glycolysis transport
+? In the last step of the chain, what does oxygen turn into?
+= water || h2o
+! It takes up the electrons at the end.
+division | Dividing cells | *gene-expression cells
+? Human body cells have 46 chromosomes. How many has an egg cell?
+= 23
+! Meiosis halves them.
+
+## Systems
+blood | Heart, blood and vessels | *transport
+? Which side of the heart pumps blood to the lungs: left or right?
+= right
+! The left one, stronger, serves the rest.
+breathing | Lungs and gas exchange | *blood ph
+? You hold your breath. What mainly makes you want to breathe: too little oxygen or too much carbon dioxide?
+= too much carbon dioxide || carbon dioxide || co2
+! It makes the blood more acidic, and the brain measures that.
+digestion | Digestion | *carbs *lipids *proteins
+? Where are most nutrients taken up: stomach or small intestine?
+= small intestine
+! Its folds give it a surface of tens of square metres.
+hormones | Hormones and blood sugar | *digestion *cells
+? After a meal, which hormone helps cells take up sugar?
+= insulin
+! Glucagon does the opposite between meals.
+nerves | Nerves and signals | *transport
+? A nerve signal gets stronger for a stronger touch, or more frequent?
+= more frequent || frequent || frequency
+! Each signal is all or nothing.
+muscles | Muscles | *nerves respiration
+? Can a muscle push? yes or no
+= no
+! It only pulls; its opponent pulls back.
+kidneys | Kidneys and salt | *blood transport
+? About 180 litres are filtered a day. Is most of it taken back? yes or no
+= yes
+! Only one or two litres leave.
+immunity | Defence | *blood gene-expression
+? A vaccine works by giving the body what beforehand: antibodies or something to learn from?
+= something to learn from || to learn from || learn
+! Memory cells then answer faster the next time.
+homeostasis | Keeping the balance | *hormones *kidneys *breathing nerves
+? You get warm and sweat, which cools you. Is that negative or positive feedback?
+= negative
+! It works against the change. Most of the body's control is of this kind.

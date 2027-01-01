@@ -1,0 +1,137 @@
+# Inside the machine
+about: Bits, text, the processor, and assembly on x86-64, ARM64 and RISC-V
+kit: assembly
+
+## Bits and numbers
+binary | Binary and hexadecimal | maths:powers
+? What is 0x2F in decimal?
+= 47
+! 2 * 16 + 15.
+twos | Two's complement | *binary
+? In 8 bits, which pattern stands for -1? Type it in hex, without 0x.
+= FF
+! All ones: add 1 and it wraps to 0.
+bitops | Shifts and masks | *twos
+? What is (0xAB >> 4) & 0xF, in decimal?
+= 10
+! The upper half: A.
+floats | Floating point: sign, exponent, fraction | *binary
+? A 32-bit float has 24 significant bits. Is 16,777,217 (2^24 + 1) stored exactly? yes or no
+= no
+! From 2^24 on the steps are 2.
+endian | Endianness | *binary
+? 0x12345678 is stored little-endian. Which byte is at the lowest address, in hex without 0x?
+= 78
+! The least important byte first. Networks do it the other way.
+text | Text: Unicode and UTF-8 | *binary
+? How many bytes does the euro sign take in UTF-8?
+= 3
+! ASCII 1, most of Europe 2, the euro and Telugu letters 3, emoji 4.
+graphemes | Code points and what you see | *text
+? Is the number of code points always the number of letters you see? yes or no
+= no
+! An accent or an emoji family can be made of several.
+checks | Error detection: check digits and CRC | *bitops maths:modular
+? What is the Luhn check digit for 7992739871?
+= 3
+! Double every second digit from the right, add the digits: 67, and 3 more reach 70.
+
+## The machine
+gates | From gates to an adder | *bitops
+? Which gate gives the sum bit of two bits: XOR or AND?
+= XOR
+! AND gives the carry.
+cycle | Fetch, decode, execute | *gates
+? Which register holds the address of the next instruction? Its general name, two words.
+= program counter || instruction pointer || pc || ip || rip
+! A jump is nothing but a change of it.
+memory | Memory as numbered bytes | binary
+? With 32-bit addresses, how many GiB can be reached?
+= 4
+! 2^32 bytes.
+cache | Caches and lines | *memory *cycle
+? Cache lines of 64 bytes. How many 4-byte ints come in with one miss?
+= 16
+! The other 15 are nearly free, if you use them.
+pipeline | Pipelines and hazards | *cycle
+? 5 stages, 100 instructions, no stalls. How many cycles?
+= 104
+! 5 for the first, then one more for each.
+branch | Branch prediction | *pipeline
+? Why is a loop with an `if` faster over sorted data: fewer comparisons or better predictions?
+= better predictions || predictions || better prediction
+! A wrong guess costs around 15 cycles.
+ooo | Out of order and speculation | *branch *cache
+? Do results become visible to the program in program order on an out-of-order processor? yes or no
+= yes
+! They retire in order. Traces in the cache remain, which Spectre used.
+coherence | Several cores and one memory | *cache java:visibility
+? Two threads write to different ints in the same cache line. What is the slowdown called?
+= false sharing
+! The line travels back and forth. Put 64 bytes between them.
+
+## Assembly, whatever the processor
+isa | The contract: instruction sets | *cycle
+? On a load/store architecture, can ADD take a value straight from memory? yes or no
+= no
+! Load first, then add. x86 can do both in one instruction.
+registers | Registers and moving data | *isa
+? On x86-64, eax is the lower half of which register?
+= rax
+! Writing eax sets the upper half to zero.
+addressing | Addressing modes | *registers c:pointer-arith
+? rbx = 100, rcx = 3. Which address does [rbx + rcx*4 + 8] mean?
+= 120
+! Base + index * size + offset: an array inside a struct.
+flags | Flags, comparing and jumping | *registers
+? cmp a, b is a subtraction that throws away its ...?
+= result
+! Only the flags stay, and the jump reads them.
+calls | The stack and calling conventions | *flags *addressing
+? In the System V convention for x86-64, which register holds the first integer argument?
+= rdi
+! Then rsi, rdx, rcx, r8, r9. The result comes in rax.
+asm-link | Assemble, link, load | *calls c:c-machine
+? Which finds the final address of printf in a shared library: the assembler or the dynamic linker?
+= dynamic linker || the dynamic linker || linker
+! Through the PLT and GOT, at the first call or at the start.
+
+## Three processors
+x86 | x86-64 in practice | *calls
+? What is in rax after: mov rax, 5 / lea rax, [rax + rax*2] ?
+= 15
+! lea works out an address but reads no memory: 5 + 10.
+arm64 | ARM64 in practice | *calls
+? Which register does BL put the return address in on ARM64 (its short name or x-number)?
+= lr || x30
+! A function that calls others must save it.
+riscv | RISC-V in practice | *calls
+? What does register x0 always hold on RISC-V?
+= 0 || zero
+! It makes many instructions unnecessary: mv is an add with x0.
+syscalls-asm | System calls from assembly | *x86 systems:syscalls
+? On Linux x86-64, which register holds the number of the system call?
+= rax
+! 1 is write, 60 is exit.
+compiler-output | Reading what the compiler made | *x86 c:ub
+? -O2 replaces x * 8 by which instruction: a shift or a multiplication?
+= shift || a shift
+! Shift left by 3.
+
+## Far down
+simd | SIMD: many at once | *x86 cache
+? AVX2 registers have 256 bits. How many 32-bit floats does one addition add?
+= 8
+! Data must lie side by side for it to pay.
+ordering | Memory ordering and fences | *coherence *arm64
+? Which is stricter about the order of memory accesses: x86 or ARM?
+= x86
+! Code that forgets a barrier often works on x86 and fails on ARM.
+spectre | Side channels | *ooo
+? What do Spectre attacks measure to read a secret: time or voltage?
+= time || timing
+! Whether a line is in the cache shows which address was touched.
+wasm | WebAssembly, eBPF and GPUs | *isa simd
+? WebAssembly is which kind of machine: with registers or with a stack?
+= stack || a stack || with a stack
+! Values are pushed and popped; the engine turns it into registers.

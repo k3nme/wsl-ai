@@ -5,6 +5,7 @@ Each course is a folder you can read: ~/learn/courses/<name>/
   work/          your exercises         summary.md  written when you finish
 Every step is saved as soon as it is done, so you can stop at any prompt.
 """
+import argparse
 import datetime as dt
 import json
 import os
@@ -14,6 +15,7 @@ import shutil
 import subprocess
 
 import ai
+import atlas
 
 COURSES = ai.HOME / "courses"
 TODAY = lambda: dt.date.today().isoformat()  # noqa: E731
@@ -157,8 +159,48 @@ def topic(c, lesson):
     return f"{c['name']}: {lesson['title']}"
 
 
+def scratch():
+    d = ai.HOME / "runs"
+    d.mkdir(parents=True, exist_ok=True)
+    return d
+
+
+def know():
+    """(the maps, what you know now); read anew each time, because answers come from everywhere"""
+    con = ai.db()
+    try:
+        return atlas.atlas(), atlas.mind(con)
+    finally:
+        con.close()
+
+
+def map_course(con, m):
+    """The course behind a map: its folder holds the pages and exercises, the map says what comes next."""
+    c = next((c for c in courses() if c.get("map") == m.slug), None)
+    old = {x["id"]: x for s in c["stages"] for x in s["lessons"]} if c else {}
+    if not c:
+        c = dict(name=m.name, slug=m.slug, map=m.slug, goal="understand it from first principles and use it well", level="knows some of it",
+                 started=TODAY(), finished="", setup=False, kit=m.kit or None, stages=[])
+        if folder(c).exists():                                # a course from before there were maps: kept beside it
+            folder(c).rename(folder(c).with_name(f"{m.slug}-before-map-{dt.datetime.now():%H%M%S}"))
+    level = con.execute("SELECT score FROM evidence WHERE topic=? AND kind='level'", (m.slug,)).fetchone()
+    if level:
+        c["level"] = {1: "new to this subject", 2: "knows some of it", 3: "already uses it and wants depth"}[int(level[0])]
+    done = {s["title"]: s for s in c["stages"]}
+    c["name"] = m.name
+    c["stages"] = [dict(title=sec, done=done.get(sec, {}).get("done", ""), known=False, score=done.get(sec, {}).get("score"), lessons=[
+        old.get(t.id) or dict(id=t.id, title=t.title, outcome=f"use and explain: {t.title}", step="explain", score=None, tries=0, done="") for t in ts])
+        for sec, ts in m.sections.items()]
+    save(c)
+    return c
+
+
 def where(c):
     """The first unfinished (stage, lesson); lesson is None when the stage needs planning or its checkpoint."""
+    if c.get("map") in atlas.atlas().maps:
+        at, mind = know()
+        t, _ = mind.next(at.maps[c["map"]].topics)
+        return next(((s, x) for s in c["stages"] for x in s["lessons"] if x["id"] == t), (None, None))
     for s in c["stages"]:
         if not s["done"]:
             return s, next((x for x in s["lessons"] if x["step"] != "done"), None)
@@ -304,9 +346,16 @@ def explain(con, c, s, x, show=True, angle=""):
     f = page(c, s, x)
     if f.exists() and not angle:
         return f.read_text()
+    again = bool(angle)
     q = f"{c['name']} {x['title']}"
     hits = ai.search(con, q, k=3) + ai.library(q)
     before = [y["title"] for y in s["lessons"][:s["lessons"].index(x)]]
+    t = atlas.atlas().topics.get(x.get("id"))
+    if t:
+        at, mind = know()
+        before = [at.topics[n].title for n in sorted(t.needs, key=at.order.get) if mind.p(n) >= 0.5]
+        if t.why:
+            angle += f"\nChecked by hand, so it must agree with the lesson: {t.ask.splitlines()[0]} Answer: {t.answers[0]}. {t.why} Teach what is behind it, but do not use this same example."
     text = ai.chat([
         {"role": "system", "content": ai.persona()},
         {"role": "user", "content": (f"Reference:\n{ai.context(hits)}\n\n" if hits else "")
@@ -319,7 +368,7 @@ def explain(con, c, s, x, show=True, angle=""):
     if hits:
         text += "\n\nReferences offered to the model: " + ", ".join(dict.fromkeys(ai.label(h[1], h[2]) for h in hits)) + "\n"
     f.parent.mkdir(parents=True, exist_ok=True)
-    f.write_text((f.read_text() + f"\n\n---\nAnother angle, {TODAY()}\n\n" if f.exists() else f"# {x['title']}\n\n") + text)
+    f.write_text((f.read_text() + f"\n\n---\nAnother angle, {TODAY()}\n\n" if f.exists() and again else f"# {x['title']}\n\n") + text)
     return text
 
 
@@ -417,9 +466,10 @@ def apply(con, c, s, x):
             if g < 2:
                 print(f"  next: {m['next_step']}")
             o = say("  Enter to " + ("go on" if g >= 2 else "try again") + ", or 0-3 to overrule me: ")
-            g = int(o) if o in ("0", "1", "2", "3") else g
+            by = "you" if o in ("0", "1", "2", "3") else "model"
+            g = int(o) if by == "you" else g
             if g >= 2 or hint > 2:
-                ai.log(con, "exercise", topic(c, x), grade=g, tries=x["tries"], gap=m["problem"])
+                ai.log(con, "exercise", topic(c, x), grade=g, tries=x["tries"], gap=m["problem"], hints=hint, by=by)
                 return g
 
 
@@ -428,7 +478,10 @@ def lesson(con, c, s, x):
     print(f"\n=== {s['title']}   lesson {i} of {n}: {x['title']}\n    Afterwards you can: {x['outcome']}\n")
     if x["step"] == "explain":
         f = page(c, s, x)
-        if f.exists():
+        if x.get("again") and x.get("shown") != x["again"]:   # it did not hold last time
+            x["shown"] = x["again"]
+            explain(con, c, s, x, angle="It did not hold last time. Use a different analogy, a smaller example, and name the mistake people make.")
+        elif f.exists():
             ai.rich(f.read_text())
         else:
             explain(con, c, s, x)
@@ -447,13 +500,21 @@ def lesson(con, c, s, x):
         save(c)
     print("\nCHECK: two questions. They come back later on their own, so you keep it.")
     grades = [x["did"]] if x.get("did") is not None else []
+    t = atlas.atlas().topics.get(x.get("id"))
+    if t and x.get("checked") != x.get("again", 0):
+        ok = study.ask(con, t, "quiz", "1/2")                 # this one is judged by a program, not by the model
+        x["checked"] = x.get("again", 0)
+        if ok is not None:
+            grades.append(2.5 * ok)
+        save(c)
     have = [r[0] for r in con.execute("SELECT id FROM cards WHERE topic=? AND reps=0 LIMIT 2", (topic(c, x),))]
     asked = con.execute("SELECT count(*) FROM cards WHERE topic=? AND reps>0", (topic(c, x),)).fetchone()[0]
-    for j in range(max(0, 2 - asked)):
+    for j in range(1 if t else 0, max(2 if t else 0, 2 - asked)):
+        j -= bool(t)
         if j >= len(have):
             print("\nwriting a question...")
         g = ai.do_card(con, have[j] if j < len(have) else ai.new_card(con, topic(c, x), c["level"], library_query=f"{c['name']} {x['title']}"),
-                       f"{j + 1}/2")
+                       f"{j + 1 + bool(t)}/2")
         if g == "quit":
             raise Stop
         if g is not None:
@@ -462,9 +523,15 @@ def lesson(con, c, s, x):
     save(c)
     ai.commit("courses", f"learned: {topic(c, x)}")
     if x["score"] is not None and x["score"] < 0.6:
-        print(f"\nDone, but shaky ({x['score']:.0%}). It is on your weak list:  ai revise {c['slug']}")
-    else:
+        print(f"\nDone, but shaky ({x['score']:.0%})." + ("" if t else f" It is on your weak list:  ai revise {c['slug']}"))
+    elif not t:
         print("\nLesson done.")
+    if t and page(c, s, x).exists():
+        study.cards_from(con, t, page(c, s, x).read_text())
+        if not s["done"] and sum(y["step"] == "done" for y in s["lessons"]) >= 2:
+            mind = know()[1]
+            if all(mind.p(y["id"]) >= 0.5 for y in s["lessons"]) and say("\nThat was the last topic of this section. A harder question over all of it? Enter for yes, n for later: ").lower() != "n":
+                checkpoint(con, c, s)
 
 
 def checkpoint(con, c, s):
@@ -524,6 +591,10 @@ def weak(con, c=None, n=5):
 
 
 def fraction(c):
+    if c.get("map") in atlas.atlas().maps:
+        at, mind = know()
+        ts = at.maps[c["map"]].topics
+        return sum(mind.p(t) >= 0.5 for t in ts) / len(ts)
     part = 0
     for s in c["stages"]:
         part += 1 if s["done"] else 0.9 * sum(x["step"] == "done" for x in s["lessons"]) / max(len(s["lessons"]), 1)
@@ -537,6 +608,9 @@ def retention(con, c):
 
 
 def cmd_progress(con, a):
+    m = atlas.atlas().find(a.subject) if a.subject else None
+    if m and any(c.get("map") == m.slug for c in courses()):
+        return study.cmd_map(con, argparse.Namespace(subject=[m.slug], know=False, forget=False, file=False))
     cs = [find(a.subject)] if a.subject else courses()
     if not cs or not cs[0]:
         ai.die("no such course yet. Start one:  ai learn postgresql")
@@ -544,6 +618,11 @@ def cmd_progress(con, a):
         s, x = where(c)
         p, (keep, n) = fraction(c), retention(con, c)
         print(f"\n{c['name']}   {'#' * round(p * 24):<24} {p:.0%}" + (f"   finished {c['finished']}" if c["finished"] else ""))
+        if c.get("map"):
+            at, mind = know()
+            pool = at.maps[c["map"]].topics
+            print("  " + study.forecast(con, mind, pool) + (f"\n  next: {x['title']}" if x else "") + f"   -> ai map {c['slug']}")
+            continue
         if s:
             print(f"  now: {s['title']}" + (f" > {x['title']} ({x['step']})" if x else ""))
         month = (dt.date.today() - dt.timedelta(days=14)).isoformat()
@@ -601,6 +680,8 @@ def cmd_revise(con, a):
 # ---------- commands ----------
 def prepare(con):
     """Nightly: write the next explanation, exercise and questions, so tomorrow starts at once."""
+    if study.prepare(con):
+        return
     for c in courses()[:1]:
         s, x = where(c)
         if not s or not c["setup"]:
@@ -619,6 +700,12 @@ def prepare(con):
 def cmd_learn(con, a):
     try:
         c = find(a.subject) if a.subject else (courses() or [None])[0]
+        if a.subject and (not c or c.get("map") or atlas.atlas().find(a.subject)):
+            m = atlas.atlas().find(a.subject) or study.draw(con, " ".join(a.subject))
+            if m:
+                return study.learn_map(con, m)
+        elif c and c.get("map") in atlas.atlas().maps:
+            return study.learn_map(con, atlas.atlas().maps[c["map"]])
         if not c:
             if not a.subject:
                 ai.die("name anything:  ai learn c    ai learn postgresql    ai learn linear algebra")
@@ -662,5 +749,8 @@ def cmd_learn(con, a):
         else:
             print(f"Next: {x['title'] if x else s['title']}   -> ai learn")
         ai.in_background("prepare")
-    except Stop:
+    except (Stop, study.Enough):
         print("\nSaved. Continue with:  ai learn")
+
+
+import study  # noqa: E402  study.py needs the names above

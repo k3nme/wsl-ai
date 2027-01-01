@@ -18,8 +18,8 @@ import learn
 import online
 
 UPLOADS = ai.HOME / "uploads"
-SESSION_COMMANDS = {"learn", "quiz", "revise", "bridge", "lab", "news", "progress", "stats", "tune", "reflect", "prepare", "xray", "track", "today", "web", "library"}
-SESSION_FLAGS = {"--deeper", "--all", "--export", "--undo"}
+SESSION_COMMANDS = {"study", "goal", "anki", "learn", "quiz", "revise", "bridge", "lab", "news", "progress", "stats", "tune", "reflect", "prepare", "xray", "track", "today", "web", "library", "do", "note"}
+SESSION_FLAGS = {"--topic", "--by", "--know", "--forget", "--deeper", "--all", "--export", "--undo", "--list", "--plan", "--close", "--again"}
 GENERATING = threading.Lock()
 
 
@@ -102,7 +102,7 @@ def answer(con, req, send):
     msgs, liked, forgot = brain.compose(con, text or "Describe the attached files.", history, hits, docs, settings, req.get("teach"))
     if images:
         msgs[-1]["images"] = images
-    model = ai.cfg()["deep"] if req.get("think") or images else brain.model_for(settings)
+    model = ai.cfg().get("eyes") or ai.cfg()["deep"] if images else ai.cfg()["deep"] if req.get("think") else brain.model_for(settings)
     send({"sources": sources, "liked": liked, "forgot": forgot})
     send({"status": "Waiting for the model" if GENERATING.locked() else "Reading"})
     out, thought, final, stopped = [], 0, {}, False

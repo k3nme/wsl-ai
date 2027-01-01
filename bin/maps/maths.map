@@ -1,0 +1,291 @@
+# Mathematics
+about: From what a number is to calculus, linear algebra and probability
+kit: science
+
+## Numbers
+counting | What a number is |
+? Every chair has exactly one person and nobody stands. What do you know about the two numbers?
+= they are equal || equal || the same || they are the same || same
+! One-to-one matching comes before counting.
+integers | Negative numbers | *counting
+? What is -3 - (-5)?
+= 2
+! Taking away a debt.
+order-ops | Order of operations | *integers
+? What is 2 + 3 * 4^2 - 6?
+= 44
+! Powers, then products, then sums.
+primes | Primes and factoring | *counting
+? What is the largest prime factor of 84?
+= 7
+! 84 = 2 * 2 * 3 * 7.
+gcd | Common divisors and Euclid | *primes
+? What is the greatest common divisor of 252 and 105?
+= 21
+! 252 = 2 * 105 + 42; 105 = 2 * 42 + 21; 42 = 2 * 21.
+fractions | Fractions | *gcd *order-ops
+? What is 2/3 - 1/4?
+= 5/12
+! 8/12 - 3/12.
+percent | Percent and ratios | *fractions
+? A price rises by 20% and then falls by 20%. What percent of the first price is it now?
+= 96
+! 1.2 * 0.8.
+powers | Powers and roots | *order-ops fractions
+? What is 8^(2/3)?
+= 4
+! The third root is 2; squared 4.
+logs | Logarithms | *powers
+? What is log2(8) + log2(4)?
+= 5
+! The sum of logs is the log of the product: log2(32).
+real | Rational and irrational numbers | *fractions powers
+? Is the square root of 2 a fraction of two whole numbers? yes or no
+= no
+! If p/q were in lowest terms, both would have to be even.
+
+## Logic and proof
+logic | Statements, and, or, if-then | counting
+? "If it rains, the street is wet." The street is dry. Did it rain? yes or no
+= no
+! The contrapositive: not wet, so no rain.
+quantifiers | For all, there exists | *logic
+? The opposite of "all swans are white" is: "at least one swan is not white" or "no swan is white"?
+= at least one swan is not white || at least one || at least one is not white
+! Not (for all) becomes: there exists one that is not.
+sets | Sets | *logic
+? A has 10 elements, B has 7, and 3 are in both. How many are in A or B?
+= 14
+! Those in both were counted twice.
+functions-m | Functions: into, onto, inverse | *sets
+? f(x) = 2x + 3. What is the inverse of 11, that is, which x gives 11?
+= 4
+! Undo the steps in reverse order: subtract 3, halve.
+proof | Direct proof and contradiction | *quantifiers primes
+? To prove "if n^2 is even then n is even", which is easier to show instead: "if n is odd then n^2 is odd" or "if n is even then n^2 is even"?
+= if n is odd then n^2 is odd || the first || first || n odd
+! The contrapositive says the same thing.
+induction | Induction | *proof
+? What is 1 + 2 + ... + 100?
+= 5050
+! n(n + 1)/2. Check it for 1, then show that n gives n + 1.
+cardinality | Sizes of infinity | *functions-m real
+? Are there more whole numbers than even numbers? yes or no
+= no
+! n to 2n matches them one to one. The real numbers, though, are more.
+
+## Algebra
+linear-eq | Linear equations | *order-ops *fractions
+? Solve 3x - 7 = 2x + 5.
+= 12
+! Do the same on both sides.
+expand | Expanding and factoring | *linear-eq powers
+? x^2 - 9 = (x - 3)(x + a). What is a?
+= 3
+! The difference of two squares.
+quadratics | Quadratic equations | *expand
+? What is the larger solution of x^2 - 5x + 6 = 0?
+= 3
+! (x - 2)(x - 3).
+inequalities | Inequalities and absolute values | *linear-eq
+? For how many whole numbers x is |x - 3| < 2?
+= 3
+! 2, 3 and 4.
+systems-eq | Two equations, two unknowns | *linear-eq
+? x + y = 10 and x - y = 4. What is x?
+= 7
+! Add the two: 2x = 14.
+lines | Lines and slope | *systems-eq functions-m
+? What is the slope of the line through (1, 2) and (4, 11)?
+= 3
+! 9 up, 3 across.
+polynomials | Polynomials and their roots | *quadratics
+? How many real or complex roots has a polynomial of degree 5, counted with repeats?
+= 5
+! The fundamental theorem of algebra.
+exponentials | Exponential growth | *logs functions-m
+? Something doubles every 3 days. By which factor does it grow in 30 days?
+= 1024
+! 2^10.
+sequences | Sequences and series | *induction exponentials
+? What is 1/2 + 1/4 + 1/8 + ... without end?
+= 1
+! a / (1 - r) = 0.5 / 0.5.
+
+## Geometry and trigonometry
+angles | Angles and triangles | linear-eq
+? Two angles of a triangle are 35 and 65 degrees. The third, in degrees?
+= 80
+! They add up to 180.
+pythagoras | Pythagoras and distance | *angles powers
+? How far is (1, 2) from (4, 6)?
+= 5
+! 3, 4, 5.
+circles | Circles and pi | *pythagoras
+? A circle has radius 3. Its area, as a multiple of pi?
+= 9 || 9pi || 9 pi
+! pi r^2.
+trig | Sine, cosine, tangent | *pythagoras
+? What is sin(30 degrees)?
+= 1/2
+! Half of a triangle with equal sides.
+unit-circle | The unit circle and radians | *trig *circles
+? What is cos(pi)?
+= -1
+! Halfway round, at (-1, 0).
+trig-id | Trigonometric identities | *unit-circle
+? sin(x)^2 + cos(x)^2 = ?
+= 1
+! Pythagoras on the unit circle.
+complex | Complex numbers | *quadratics *unit-circle
+? What is (1 + i)^2? 
+= 2i || i*2 || 2*i
+! 1 + 2i - 1.
+
+## Calculus
+limits | Limits | *functions-m *polynomials
+? What is the limit of (x^2 - 4)/(x - 2) as x goes to 2?
+= 4
+! It is x + 2 everywhere except at 2.
+continuity | Continuity | *limits
+? A continuous f has f(0) = -1 and f(1) = 5. Must it be 0 somewhere in between? yes or no
+= yes
+! The intermediate value theorem.
+derivative | The derivative | *limits *lines
+? What is the derivative of x^3 at x = 2?
+= 12
+! 3x^2.
+rules | Product, quotient and chain rule | *derivative
+? Differentiate sin(x^2). Write it with x.
+= 2x cos(x^2) || cos(x^2)*2x
+! Outside first, then times the inside's derivative.
+exp-deriv | e, ln and their derivatives | *rules exponentials
+? What is the derivative of ln(x) at x = 4?
+= 1/4
+! 1/x.
+extrema | Highest and lowest points | *rules
+? For which x is x^2 - 6x + 1 smallest?
+= 3
+! The derivative 2x - 6 is zero there.
+integral | The integral as area | *limits sequences
+? What is the area under y = 2x from 0 to 3?
+= 9
+! A triangle: 3 * 6 / 2.
+ftc | The fundamental theorem | *integral *derivative
+? What is the integral of 3x^2 from 1 to 2?
+= 7
+! 2^3 - 1^3.
+techniques | Substitution and by parts | *ftc *rules exp-deriv
+? What is the integral of x e^x from 0 to 1?
+= 1
+! x e^x - e^x between 0 and 1.
+taylor | Taylor series | *exp-deriv *sequences
+? In the series of e^x, what is the number in front of x^3?
+= 1/6
+! 1 / 3!.
+diff-eq | Differential equations | *techniques
+? y' = 2y and y(0) = 3. What is y(1), rounded to one decimal?
+= 22.2
+! 3 e^2.
+partial | Several variables and the gradient | *rules vectors
+? f(x, y) = x^2 y. What is its derivative by x at (3, 2)?
+= 12
+! 2xy, with y held still.
+
+## Linear algebra
+vectors | Vectors and the dot product | *lines trig
+? What is (1, 2, 3) . (4, -5, 6)?
+= 12
+! 4 - 10 + 18.
+matrices | Matrices as maps | *vectors *systems-eq
+? A = [[1,2],[3,4]] times (1, 1): type the two numbers.
+= 3 7
+! Each row dotted with the vector.
+matmul | Multiplying matrices | *matrices
+? Is A B = B A for all matrices? yes or no
+= no
+! Turn then stretch is not stretch then turn.
+elimination | Elimination and rank | *matmul
+? A 3 by 5 matrix: what is the largest rank it can have?
+= 3
+! No more than its smaller side.
+determinant | Determinants | *elimination
+? What is the determinant of [[3,1],[2,4]]?
+= 10
+! 12 - 2: how much area is stretched.
+bases | Independence, basis, dimension | *elimination
+? Can 4 vectors in three dimensions be independent? yes or no
+= no
+! Three are enough to reach everything.
+eigen | Eigenvalues | *determinant *bases quadratics
+? What is the larger eigenvalue of [[2,1],[1,2]]?
+= 3
+! For (1, 1), and 1 for (1, -1).
+orthogonal | Projections and least squares | *bases
+? The error of the best fit forms which angle with the space you project on, in degrees?
+= 90
+! Otherwise you could come closer.
+svd | SVD and what it keeps | *eigen *orthogonal
+? Keeping only the largest singular values gives the ... approximation of that rank (best or fastest)?
+= best
+! That is why it compresses pictures and data.
+
+## Counting and chance
+combinatorics | Counting | *induction sets
+? In how many ways can you choose 3 out of 10?
+= 120
+! 10 * 9 * 8 / 6.
+probability | Probability | *combinatorics *percent
+? Two dice. The chance that the sum is 7, as a fraction?
+= 1/6
+! 6 of 36.
+conditional | Conditional probability | *probability
+? A family has two children, at least one a girl. The chance that both are girls, as a fraction?
+= 1/3
+! Of the three equal cases GG, GB, BG only one.
+bayes | Bayes | *conditional
+? 1% are ill. The test finds 90% of them and is wrong for 9% of the healthy. Someone tests positive: the chance of illness, in whole percent?
+= 9 || 9% || 9.2 || 9.17
+! Of 1000 people 10 are ill and 9 of them test positive, but so do 89 healthy ones: 9 of 98.
+random-vars | Random variables and expectation | *probability
+? What is the expected value of one die?
+= 3.5
+! It need not be a value that can happen.
+variance | Variance and spread | *random-vars
+? A fair coin is thrown 100 times. The standard deviation of the number of heads?
+= 5
+! sqrt(100 * 1/2 * 1/2).
+normal | The normal distribution and averages | *variance integral
+? About what percent lies within two standard deviations of the mean? (whole number)
+= 95 || 95% || 95.4 || 95.45
+! 68, 95, 99.7.
+inference | Estimating and testing | *normal bayes
+? You want half the uncertainty of an average. How many times as much data?
+= 4
+! It shrinks with the square root.
+markov | Random steps | *conditional matrices
+? In a Markov chain, does the next step depend on how you got here? yes or no
+= no
+! Only on where you are.
+
+## Structures
+modular | Clock arithmetic | *gcd
+? What is 7^100 mod 6?
+= 1
+! 7 is 1 mod 6.
+rsa | How RSA works | *modular primes
+? What is hard in RSA: multiplying two primes or taking the product apart?
+= taking the product apart || taking it apart || factoring || the second
+! Easy one way, hard the other.
+graphs-m | Graphs | sets induction
+? Can you walk over every edge exactly once if four nodes have an odd number of edges? yes or no
+= no
+! At most two may be odd: start and end.
+groups | Symmetry and groups | *modular functions-m
+? How many symmetries (turns and flips) has a square?
+= 8
+! Four turns and four flips.
+info | Information and entropy | *logs *random-vars
+? How many bits does a fair choice among 8 things carry?
+= 3
+! log2(8).

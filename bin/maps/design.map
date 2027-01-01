@@ -1,0 +1,155 @@
+# System and object design
+about: From one class to a system for millions, with the numbers that decide
+kit:
+
+## Objects
+solid | Responsibilities and SOLID | java:composition java:interfaces
+? A class both computes a bill and prints it. Which letter of SOLID does it break?
+= S || single responsibility
+! It has two reasons to change.
+strategy | Strategy and replacing if-chains | *solid
+? A growing switch on the payment type becomes one interface with one class for each type. Which pattern is that?
+= strategy
+! New types no longer touch old code.
+factory | Factories and builders | *solid
+? A constructor with 9 parameters, 6 of them optional. Which pattern helps?
+= builder
+! The call names what it sets, and the object is still built in one go.
+observer | Observer and events | strategy
+? With an observer, does the publisher know the concrete classes of its listeners? yes or no
+= no
+! Only the interface. The price: the flow is harder to follow.
+decorator | Decorator, adapter, proxy | *strategy
+? new BufferedReader(new FileReader(f)): which pattern?
+= decorator
+! Same interface, one more ability around it. An adapter would change the interface.
+state | State machines | strategy
+? An order goes new, paid, sent, delivered. Which step should the code refuse: paid to sent, or new to delivered?
+= new to delivered || new
+! Writing down the allowed steps turns impossible situations into errors.
+lld-parking | Modelling a problem: a parking lot | *strategy *factory state
+? In a parking lot design, where does the rule for the price belong: in Ticket or in its own PricingPolicy?
+= PricingPolicy || its own || pricing policy
+! Prices change for other reasons than tickets do.
+lld-lru | An LRU cache in O(1) | dsa:hash-map dsa:linked
+? An LRU cache with O(1) reads and writes combines a hash map with which list: single or doubly linked?
+= doubly || doubly linked || double
+! You must take a node out of the middle without walking to it.
+lld-threads | Making a design safe for threads | *lld-parking java:races
+? Two drivers get the same last spot: the code checks `free` and then takes it. What must check and take be together?
+= atomic || one step || one atomic step
+! A lock on the floor, or a compare-and-set on the spot.
+
+## Numbers first
+estimates | Estimates you can do in your head | maths:powers
+? 100 million requests a day. About how many per second on average? (A day has about 100,000 seconds.)
+= 1000 || 1160 || 1157 || 1200
+! Peaks are often 2 to 5 times that.
+latency | Latency numbers | *estimates
+? Which is slower: reading 1 MB from memory, or one trip across an ocean and back?
+= one trip || the trip || trip across an ocean || the ocean || ocean || one trip across an ocean and back
+! About 0.1 ms or less against about 150 ms.
+percentiles | Averages, p99 and fan-out | *latency
+? One page asks 100 servers at once, and each is slow 1% of the time. What percentage of pages is slow? (whole number)
+= 63 || 63% || 63.4
+! 1 - 0.99^100. The rare case becomes the usual one.
+availability | Availability in nines | *estimates
+? Two services in a row, each up 99% of the time. What percentage is the whole up? (two decimals)
+= 98.01
+! 0.99 * 0.99. In a row it gets worse; side by side, better.
+
+## Scaling
+load-balancing | Load balancing and stateless servers | latency
+? What must a server not keep in its own memory so that any server can answer any request?
+= session || sessions || state || session state || the session
+! Put it in a shared store or in a signed token.
+caching | Caching and what to throw out | *latency lld-lru
+? A cache answers 90% of reads in 1 ms; the rest take 101 ms. Average in ms?
+= 11
+! 0.9 * 1 + 0.1 * 101.
+stampede | Stale data and stampedes | *caching
+? A popular key expires and 5000 requests all go to the database. Name one cure: let how many of them recompute it?
+= 1 || one || only one
+! The rest wait or get the old value. Random extra lifetime also helps.
+replication | Replication and lag | databases:acid load-balancing
+? You save your profile and read it at once from a follower. You may see the ... version (old or new)?
+= old
+! Read your own writes from the leader.
+sharding | Splitting data | *replication
+? Going from 10 to 11 servers with key % n moves about what share of the keys: 9% or 91%?
+= 91% || 91
+! Only keys with the same remainder for both stay: about 1 in 11.
+consistent-hashing | Consistent hashing | *sharding
+? With consistent hashing, going from 10 to 11 servers moves about what share of the keys? (percent, whole number)
+= 9 || 9% || 9.1 || 9.09
+! Only what the new server takes over: 1 in 11.
+
+## Data that has to agree
+cap | What to give up when the network splits | *replication
+? During a network split a bank refuses payments rather than risk a wrong balance. Does it choose consistency or availability?
+= consistency
+! Without a split you do not have to choose; then it is latency against consistency.
+quorum | Quorums | *cap
+? 5 copies, a write waits for 3. How many must a read ask so that it surely meets the latest write?
+= 3
+! R + W > N: 3 + 3 > 5.
+consensus | Consensus and leaders | *quorum
+? How many of 5 Raft servers may fail while it goes on working?
+= 2
+! A majority of 3 has to remain.
+queues | Queues and delivery guarantees | load-balancing
+? A worker handles a message, then crashes before it confirms. With at-least-once delivery, how often may the work happen?
+= twice || 2 || more than once || two times
+! So handling it twice must do no harm.
+idempotency | Idempotency | *queues
+? Which is safe to repeat: "set balance to 50" or "add 50 to the balance"?
+= set balance to 50 || set || the first || first
+! For the second, store a key for each request and skip the ones you have seen.
+sagas | Transactions across services | *idempotency databases:acid
+? In a saga, step 3 of 4 fails. What do you run for steps 2 and 1?
+= compensation || compensations || compensating actions || compensating transactions || undo || compensating transaction
+! There is no rollback across services, only a new action that makes up for it.
+outbox | The outbox pattern | *queues databases:acid
+? You must save an order and send an event. Where do you write the event first, in the same transaction?
+= outbox || outbox table || in the database || the database || an outbox table || database
+! Otherwise a crash between the two loses one of them.
+
+## When things go wrong
+failure | Timeouts, retries and backoff | availability
+? Retrying after 1, 2, 4, 8 seconds: what do you add so that all clients do not come back at the same moment?
+= jitter || randomness || random || a random delay || random delay
+! Without it the retries arrive in waves.
+breakers | Circuit breakers and load shedding | *failure
+? A circuit breaker is open. Do calls go through to the broken service? yes or no
+= no
+! They fail at once, which gives it time to recover.
+rate-limits | Rate limiting | failure
+? A token bucket holds 10 tokens and fills by 2 a second. After a long pause, how many requests can come at once?
+= 10
+! The bucket size allows the burst; the filling sets the average.
+observability | Logs, metrics and traces | percentiles
+? Which of the three shows where one request spent its time across services: logs, metrics or traces?
+= traces || trace || tracing
+! Metrics tell you that something is wrong, traces where, logs why.
+
+## Whole systems
+sysd-shortener | Design: a URL shortener | *estimates *caching *sharding
+? Codes of 7 characters from 62 symbols: how many trillion codes are there? (one decimal)
+= 3.5
+! 62^7 is about 3.52 * 10^12.
+sysd-feed | Design: a news feed | *caching *queues sysd-shortener
+? Someone with 30 million followers posts. Do you copy the post into every feed now, or fetch it when feeds are read?
+= fetch it when feeds are read || fetch || read || when read || fetch it || on read
+! Most systems mix: push for ordinary people, pull for the famous.
+sysd-chat | Design: a chat | *queues load-balancing web:realtime
+? Two messages arrive in a different order than they were sent. What should order them: the phone's clock or a number given out for each chat?
+= a number || number || number given out for each chat || a number given out for each chat || sequence number
+! Clocks of phones cannot be trusted.
+sysd-payment | Design: payments | *idempotency *sagas *outbox
+? The bank's answer never came. Is the payment failed, done, or unknown?
+= unknown
+! Ask again with the same key; never simply pay again.
+tradeoffs | Saying why: decisions and their price | *sysd-shortener *sysd-feed cap
+? In a design interview, which comes first: drawing boxes or asking what must be true?
+= asking || asking what must be true || requirements
+! Boxes without requirements cannot be right or wrong.

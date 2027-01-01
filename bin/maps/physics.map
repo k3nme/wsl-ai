@@ -1,0 +1,185 @@
+# Physics
+about: From measuring to relativity and quanta, with a number to work out each time
+kit: science
+
+## Measuring
+regularity | Laws, evidence and being wrong |
+? A theory that fits every possible result: is that a strength or a weakness?
+= weakness || a weakness
+! It says nothing, because nothing could show it to be wrong.
+units | Units and conversion | regularity maths:fractions
+? 72 km/h is how many m/s?
+= 20
+! Divide by 3.6.
+dimensions | Checking with dimensions | *units maths:powers
+? Which can be a formula for a swing's period: sqrt(l/g) or sqrt(g/l)?
+= sqrt(l/g)
+! Only the first comes out in seconds.
+uncertainty | Uncertainty and estimates | *units
+? A side is measured with 1% error. How many percent of error has the volume of the cube?
+= 3
+! The powers count.
+
+## Motion
+kinematics | Speed and acceleration | *units maths:derivative
+? A stone falls for 3 s from rest (g = 10 m/s^2). How far, in m?
+= 45
+! g t^2 / 2.
+vectors-p | Motion in two directions | *kinematics maths:vectors
+? A ball is thrown flat, another dropped from the same height. Which lands first: thrown, dropped or both?
+= both || both together || same || the same
+! Sideways motion does not change the fall.
+newton | Newton's laws | *kinematics
+? A net force of 10 N on 2 kg: which acceleration, in m/s^2?
+= 5
+! F = m a.
+forces | Weight, friction, tension | *newton *vectors-p
+? A 60 kg person in a lift that accelerates up at 2 m/s^2 (g = 10). What do the scales push with, in N?
+= 720
+! m (g + a).
+circular | Going in circles | *forces maths:circles
+? You double the speed in the same bend. The force needed becomes how many times as large?
+= 4
+! m v^2 / r.
+gravity | Gravity and orbits | *circular
+? At twice the distance from the Earth's centre, gravity is what fraction of the value on the ground?
+= 1/4
+! One over the square.
+
+## What is conserved
+work | Work and kinetic energy | *newton maths:integral
+? A car at 100 km/h needs how many times the braking distance of one at 50 km/h?
+= 4
+! The energy goes with the square of the speed.
+energy | Conservation of energy | *work
+? A ball rolls down 5 m without friction (g = 10). How fast is it, in m/s?
+= 10
+! sqrt(2 g h).
+momentum | Momentum and collisions | *newton
+? 2 kg at 3 m/s hits a resting 1 kg and they stick. Speed afterwards, in m/s?
+= 2
+! 6 / 3.
+rotation | Turning: torque and angular momentum | *momentum *circular
+? A skater pulls in her arms and spins faster. What stays the same: angular momentum or energy?
+= angular momentum
+! She does work to pull them in, so the energy grows.
+oscillation | Swings and springs | *energy maths:unit-circle maths:diff-eq
+? A pendulum four times as long: how many times the period?
+= 2
+! sqrt(l/g).
+least-action | Least action and symmetry | *energy maths:partial
+? Energy is conserved because the laws do not change with ... (time or place)?
+= time
+! Noether: every symmetry has its conserved quantity. Place gives momentum.
+
+## Heat
+temperature | Temperature and heat | energy
+? 1 kg of water (4200 J per kg and degree) warms by 10 degrees. Heat in kJ?
+= 42
+! m c dT.
+gas | The ideal gas | *temperature
+? A closed bottle goes from 300 K to 600 K. The pressure becomes how many times as large?
+= 2
+! Count from absolute zero.
+first-law | The first law | *gas *work
+? A gas takes in 100 J and does 40 J of work. Its inner energy rises by how many J?
+= 60
+! Q - W.
+entropy | The second law and entropy | *first-law maths:probability
+? An engine works between 600 K and 300 K. Its best possible efficiency in percent?
+= 50
+! 1 - 300/600.
+stat-mech | Heat as chance | *entropy maths:logs maths:combinatorics
+? Entropy is k times the logarithm of the number of ...?
+= microstates || states || arrangements || ways
+! Mixed is only the case with far more arrangements.
+
+## Waves and light
+waves | Waves | *oscillation
+? A sound of 340 Hz at 340 m/s has which wavelength, in m?
+= 1
+! Speed = frequency * wavelength.
+superposition | Interference and standing waves | *waves
+? Two equal waves meet half a wavelength apart. How strong is the sum: double or zero?
+= zero || 0
+! Noise-cancelling headphones do this.
+doppler | Doppler | waves
+? An ambulance drives away. Does its tone sound higher or lower?
+= lower
+! The waves are stretched. For galaxies it is the redshift.
+optics | Reflection, refraction, lenses | waves maths:trig
+? Light goes from air into glass (n = 1.5). Its speed becomes what percent of before? (whole number)
+= 67 || 66.7 || 66.67
+! 1 / 1.5.
+diffraction | Diffraction and what can be seen | *superposition optics
+? Can a normal light microscope show something 50 times smaller than the wavelength of light? yes or no
+= no
+! About half a wavelength is the limit.
+
+## Electricity and magnetism
+charge | Charge and electric field | gravity
+? Two charges, distance halved. The force becomes how many times as large?
+= 4
+! One over the square again.
+potential | Voltage and capacitors | *charge energy
+? 2 coulombs move through 12 volts. How many joules?
+= 24
+! Volt is energy for each charge.
+circuits | Circuits | *potential
+? 12 V across 4 ohms and 2 ohms in a row. The current in A?
+= 2
+! 12 / 6.
+magnetism | Magnetic force | *charge forces
+? A charge at rest in a magnetic field: does it feel a force? yes or no
+= no
+! Only moving charges do, across their motion.
+induction-p | Induction | *magnetism *circuits
+? What must happen to the magnetic field through a coil so that a voltage appears?
+= change || it must change || changes || it changes
+! A magnet lying still does nothing.
+maxwell | Maxwell and light | *induction-p waves maths:partial
+? Which speed comes out of Maxwell's equations for the waves, in million m/s? (whole number)
+= 300
+! The speed of light: so light is such a wave.
+
+## Modern physics
+relativity | Special relativity | *maxwell kinematics maths:pythagoras
+? A clock moves at 60% of the speed of light. While 10 s pass for you, how many pass on it?
+= 8
+! sqrt(1 - 0.36) = 0.8.
+mass-energy | Mass and energy | *relativity momentum
+? 1 gram turned wholly into energy gives about how many terajoules? (whole number)
+= 90
+! 0.001 * 9 * 10^16 J.
+general | General relativity | *relativity gravity
+? Does a clock on a mountain run faster or slower than one at sea level?
+= faster
+! GPS would be off by kilometres a day without this.
+photons | Light comes in portions | *maxwell energy
+? Light is too red to free electrons from a metal. Does making it brighter help? yes or no
+= no
+! More portions, each still too small.
+quantum | Waves of matter and uncertainty | *photons *superposition maths:complex
+? A place is known more exactly. What becomes less exact: momentum or charge?
+= momentum
+! This is not a fault of the instrument.
+atoms | Atoms and spectra | *quantum
+? An electron falls from -1.5 eV to -3.4 eV. The photon has how many eV?
+= 1.9
+! Red light, the line of hydrogen.
+solids | Conductors and semiconductors | *atoms circuits
+? A semiconductor gets warmer. Does it conduct better or worse?
+= better
+! More electrons jump the gap. In metals it is the other way round.
+nuclei | Nuclei and radioactivity | *mass-energy atoms maths:exponentials
+? Half-life 8 days. What fraction is left after 24 days?
+= 1/8
+! Three times halved.
+particles | Particles and forces | *nuclei quantum
+? A proton is made of how many valence quarks?
+= 3
+! Two up, one down.
+cosmos | The expanding universe | *general doppler
+? What does the redshift of far galaxies say: they move away or they are cold?
+= they move away || move away || moving away
+! The farther, the faster: space itself grows.
